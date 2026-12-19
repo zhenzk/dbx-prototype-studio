@@ -1,0 +1,45 @@
+<header class="topbar">
+  <div class="brand"><i data-icon="stack"></i><span>原型工作室</span></div>
+  <span class="divide"></span>
+  <button id="project-name" class="btn flat" title="编辑原型名称"></button>
+  <div class="history"><button id="undo" class="btn flat square" title="撤销" aria-label="撤销" data-icon="undo"></button><button id="redo" class="btn flat square" title="重做" aria-label="重做" data-icon="redo"></button></div>
+  <button id="open" class="btn flat" title="导入项目 JSON"><i data-icon="folder"></i><span>打开</span></button>
+  <button id="present" class="btn"><i data-icon="play"></i><span>演示</span></button>
+  <button id="export" class="btn primary"><i data-icon="export"></i>导出</button>
+</header>
+<div class="workspace">
+  <aside>
+    <nav class="switch"><button id="compose" class="selected"><i data-icon="spark"></i>需求生成</button><button id="design"><i data-icon="tune"></i>编辑原型</button></nav>
+    <div id="composer">
+      <div class="line"><label for="brief" class="cap">产品需求</label><button class="text-btn" id="setup" title="模型配置与提示词"><i data-icon="tune"></i>模型设置</button></div>
+      <div class="brief-box"><textarea id="brief" rows="5" maxlength="1600" placeholder="想让用户试用什么功能？请只描述虚构业务和字段。"></textarea><div class="line"><span id="service"></span><small id="counter"></small></div></div>
+      <button id="generate" class="btn primary wide"><i data-icon="spark"></i><span>AI 生成原型</span></button>
+      <div id="service-note" class="note"></div>
+      <div class="samples"><div class="cap">本地示例</div>
+        <div class="chips"><button data-sample="0">项目管理</button><button data-sample="1">客户跟进</button><button data-sample="2">采购申请</button></div>
+      </div>
+      <div class="pages"><div class="line"><span class="cap">页面结构</span><span id="page-count">3</span></div><div id="routes"></div></div>
+    </div>
+    <div id="inspector" hidden></div>
+    <div class="aside-end"><i data-icon="shield"></i>仅限模拟数据 · 不连接数据库</div>
+  </aside>
+  <main class="canvas">
+    <div class="toolbar">
+      <div class="live"><span></span><strong>交互预览</strong><small id="origin"></small></div>
+      <div class="screens"><button id="wide" class="selected" title="桌面预览" aria-label="桌面预览" data-icon="desktop"></button><button id="narrow" title="手机预览" aria-label="手机预览" data-icon="phone"></button></div>
+      <button id="reset" class="btn flat"><i data-icon="reset"></i>重置试用</button>
+    </div>
+    <div class="stage">
+      <div class="frame">
+        <div class="chrome"><div class="lights"><b></b><b></b><b></b></div><div class="address"><i data-icon="link"></i><span id="path"></span></div><span id="dimensions"></span></div>
+        <div id="viewer"></div>
+      </div>
+    </div>
+    <div class="status"><span id="hint"></span><span id="dirty"></span></div>
+  </main>
+</div>
+<div id="modal" class="overlay" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+  <div class="line"><h2 id="dialog-title"></h2><button id="dismiss" aria-label="关闭" class="btn flat square" data-icon="x"></button></div>
+  <div id="body"></div><div class="err" id="modal-error" role="alert"></div><div id="footer"></div>
+</div></div>
+<div id="toast" hidden role="status"></div>

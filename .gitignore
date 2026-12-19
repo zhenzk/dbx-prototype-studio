@@ -1,0 +1,11 @@
+/dist/
+/.dbx-dev*/
+/output/
+/go.work*
+.env*
+*.log
+*.exe
+
+/HANDOFF.md
+/.playwright-cli/
+/.env*/

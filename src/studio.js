@@ -1,0 +1,241 @@
+const $=s=>document.querySelector(s);
+const dbx=window.dbxPlugin;
+const samples=['项目管理','客户跟进','采购申请'];
+let doc=sample(0),base=clone(doc),activePage='list',activeIdx=-1,instance,origin='本地示例',presenting=false;
+let saved='',stack=[],future=[],config={},busy=null,dismissAction,timer;
+const current=()=>({doc,base,origin});
+const dirty=()=>JSON.stringify(doc)!==saved;
+let focusBefore;
+function message(text){
+  clearTimeout(timer);$('#toast').hidden=false;$('#toast').textContent=text;
+  timer=setTimeout(()=>$('#toast').hidden=true,3300);
+}
+function closeDialog(){
+  $('#modal').hidden=true;$('.workspace').inert=false;$('.topbar').inert=false;
+  $('#body').replaceChildren();$('#footer').replaceChildren();dismissAction=null;
+  focusBefore?.focus?.();
+}
+function dialog(title,html,actions=[],dismiss=closeDialog){
+  if($('#modal').hidden)focusBefore=document.activeElement;
+  $('#modal').hidden=false;$('.workspace').inert=true;$('.topbar').inert=true;
+  $('#dialog-title').textContent=title;$('#body').innerHTML=html;
+  $('#modal-error').textContent='';$('#footer').replaceChildren();
+  dismissAction=dismiss;
+  for(const [label,fn,cls=''] of actions){
+    const btn=document.createElement('button');btn.className='btn '+cls;btn.textContent=label;
+    btn.onclick=async()=>{btn.disabled=true;try{await fn()}catch(err){$('#modal-error').textContent=err.message}finally{btn.disabled=false}};
+    $('#footer').append(btn);
+  }
+  $('#dismiss').focus();
+}
+function refreshHeader(){
+  $('#project-name').innerHTML='<span>'+esc(doc.title)+'</span>'+icon('edit',13);
+  $('#undo').disabled=!stack.length;$('#redo').disabled=!future.length;
+  $('#origin').textContent=presenting?'演示副本':origin;
+  $('#dirty').textContent=presenting?'退出后放弃试用修改':dirty()?'未保存 · 导出 JSON 可继续编辑':'当前项目已保存';
+  $('#hint').textContent=presenting?'演示中 · 试用数据与编辑器隔离':doc.navigation.row==='form'?'点击记录直接编辑，右侧箭头可查看详情':'点击记录查看详情，或新建一条模拟数据';
+}
+function remember(){
+  stack.push(current());if(stack.length>25)stack.shift();future=[];
+}
+function apply(next,label,reset=true){
+  const safe=normalize(next);
+  remember();doc=safe;
+  if(reset){base=clone(safe);activePage='list';activeIdx=-1}
+  if(label)origin=label;
+  refresh();
+}
+function travel(undo){
+  const from=undo?stack:future,to=undo?future:stack;
+  if(!from.length||presenting)return;
+  to.push(current());({doc,base,origin}=from.pop());activePage='list';activeIdx=-1;refresh();
+}
+function routes(){
+  const names={list:'列表',form:'表单',detail:'详情'};
+  $('#routes').innerHTML=['list','form','detail'].map(k=>'<button class="route '+(activePage===k?'active':'')+'" data-page="'+k+'">'+icon(k,17)+'<span>'+esc(doc.pages[k])+'</span><small>'+names[k]+'</small></button>').join('');
+}
+function refresh(){
+  refreshHeader();routes();
+  const p=activePage,i=activeIdx;
+  instance=mountViewer($('#viewer'),doc,{
+    message,
+    route(key,idx){
+      activePage=key;activeIdx=idx;routes();
+      $('#path').textContent='preview / '+doc.title+' / '+(key==='form'&&idx>=0?'编辑'+doc.entity:doc.pages[key]);
+    },
+    change(data){
+      if(!presenting){remember();doc=data;refreshHeader()}
+      message(presenting?'已更新演示副本':'已更新模拟数据');
+    }
+  });
+  if(p!=='list')instance.go(p,i);
+  if(!$('#inspector').hidden)inspector();
+}
+function switchTab(edit){
+  $('#composer').hidden=edit;$('#inspector').hidden=!edit;
+  $('#compose').classList.toggle('selected',!edit);$('#design').classList.toggle('selected',edit);
+  if(edit)inspector();$('aside').scrollTop=0;
+}
+function labeled(key,label,value,max){
+  return '<label>'+label+'<input id="'+key+'" maxlength="'+max+'" value="'+esc(value)+'"></label>';
+}
+function updateDesign(next){
+  const safe=normalize(next);
+  remember();doc=safe;
+  instance.updateTitles(doc);refreshHeader();
+}
+function inspector(){
+  const colorLabels=['靛紫','松绿','海蓝','玫瑰','琥珀'];
+  $('#inspector').innerHTML=labeled('title','原型名称',doc.title,24)+labeled('entity','对象名称',doc.entity,10)+
+    '<div class="cap">主题色</div><div class="swatches">'+Object.keys(accents).map((k,i)=>'<button aria-label="'+colorLabels[i]+'" title="'+colorLabels[i]+'" style="background:'+accents[k]+'" data-color="'+k+'" class="'+(doc.accent===k?'selected':'')+'">'+(doc.accent===k?icon('check',15):'')+'</button>').join('')+'</div>'+
+    pageKeys.map((k,i)=>labeled('page-'+k,['列表页标题','详情页标题','新建按钮与表单标题'][i],doc.pages[k],24)).join('')+
+    '<div class="nav-config"><label>点击记录<select id="nav-row"><option value="detail">查看详情</option><option value="form">直接编辑</option></select></label><label>保存后<select id="nav-save"><option value="detail">查看详情</option><option value="list">返回列表</option></select></label></div>'+
+    '<div class="note">名称失焦或按回车即应用，编辑后可撤销。</div><div class="line"><strong class="cap">字段 · '+doc.fields.length+'</strong><button class="text-btn" id="add-field">'+icon('plus',14)+'添加字段</button></div>'+
+    doc.fields.map((f,i)=>'<button data-field="'+i+'" class="field-link"><i>'+String(i+1).padStart(2,'0')+'</i><span>'+esc(f.label)+(f.required?' *':'')+'</span><small>'+fieldTypes[f.type]+'</small>'+icon('arrow',14)+'</button>').join('')+
+    '<p class="note">点击字段可重命名、调整顺序和设置类型。点击预览内的编辑图标可修改模拟记录。</p>';
+  for(const key of ['row','save']){
+    const el=$('#nav-'+key);el.value=doc.navigation[key];
+    el.onchange=()=>{
+      const next=clone(doc);next.navigation[key]=el.value;
+      updateDesign(next);
+    };
+  }
+  $('#add-field').disabled=doc.fields.length>=10;
+  $('#inspector').querySelectorAll('input').forEach(el=>{
+    el.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)el.blur()};
+    el.onchange=()=>{
+      const next=clone(doc);
+      if(el.id.startsWith('page-'))next.pages[el.id.slice(5)]=el.value;
+      else next[el.id]=el.value;
+      try{
+        updateDesign(next);el.value=el.value.trim();el.defaultValue=el.value;
+      }catch(err){message(err.message);el.value=el.defaultValue}
+    };
+  });
+}
+function editField(index){
+  const adding=index===doc.fields.length;
+  const old=doc.fields[index]||{type:'text',label:'',required:false};
+  const types=Object.entries(fieldTypes).map(([id,name])=>'<option value="'+id+'" '+(old.type===id?'selected':'')+'>'+name+'</option>').join('');
+  const html=labeled('label','字段名称',old.label,12)+'<label>类型<select id="type" '+(!index?'disabled':'')+'>'+types+'</select></label>'+
+    labeled('options','下拉选项，用逗号分隔',(old.options||['待处理','已完成']).join('，'),150)+
+    '<label class="check"><input id="required" type="checkbox" '+(old.required?'checked ':'')+(!index?'disabled':'')+'>必填字段</label>'+
+    '<label>排列位置<select id="position" '+(!index?'disabled':'')+'>'+Array.from({length:doc.fields.length+(adding?1:0)},(_,i)=>'<option value="'+i+'" '+(index===i?'selected ':'')+(!i&&index?'disabled':'')+'>第 '+(i+1)+' 列</option>').join('')+'</select></label>'+
+    '<div class="note">'+(!index?'首列用作名称，固定为必填文本。':'类型或选项不匹配的旧值会替换成示例值，可以撤销。')+'修改字段会以当前记录作为新的重置起点。</div>';
+  function save(){
+    const next=clone(doc),type=$('#type').value,to=Number($('#position').value);
+    const f={label:$('#label').value.trim(),type,required:$('#required').checked};
+    if(type==='select')f.options=$('#options').value.split(/[,，]/).map(s=>s.trim());
+    next.fields.splice(index,1);next.fields.splice(to,0,f);
+    next.rows.forEach((r,i)=>{
+      let v=r.splice(index,1)[0]??'';
+      if(adding||!validCell(f,v)||(type!=='textarea'&&v.length>120)){
+        v=type==='select'?f.options[i%f.options.length]:type==='date'?'2026-12-18':type==='number'?String(i+1):f.label+' '+(i+1);
+      }
+      r.splice(to,0,v);
+    });
+    apply(next,null);closeDialog();
+  }
+  const actions=[['取消',closeDialog],['应用字段',save,'primary']];
+  if(index&&!adding)actions.unshift(['删除字段',()=>dialog('删除字段','将从所有模拟记录中移除「'+esc(old.label)+'」。',[['取消',closeDialog],['确认删除',()=>{const n=clone(doc);n.fields.splice(index,1);n.rows.forEach(r=>r.splice(index,1));apply(n,null);closeDialog()},'warn']]),'warn']);
+  dialog(adding?'添加字段':'编辑字段',html,actions);
+  const update=()=>$('#options').parentElement.hidden=$('#type').value!=='select';
+  $('#type').onchange=update;update();$('#label').focus();
+}
+function configDisplay(){
+  const ok=config.enabled;
+  $('#service').textContent=!ok?'模型未连接':config.mock?'模拟接口 · 无 AI':'已配置 '+config.model;
+  $('#service').className=ok?(config.mock?'mock':'on'):'';
+  $('#generate span').textContent=!ok?'获取 AI 提示词':config.mock?'测试模拟接口':'AI 生成原型';
+  $('#service-note').textContent=!ok?'可手动导入 AI 回复，也可配置模型直连':config.mock?'本机固定响应 · 不调用真实模型':'确认后仅发送需求，请勿输入真实数据';
+}
+function setup(){
+  dialog('连接 AI 模型','<p>'+esc(config.message||'已配置模型，只有确认生成后才会发起请求。')+'</p>'+
+    (config.enabled?'<code>'+esc(config.model)+'\n'+esc(config.endpoint)+'</code>':'')+
+    '<p>使用支持 Chat Completions 的服务。启动 DBX 或开发宿主前，由你在本机设置环境变量，修改后重启。</p>'+
+    '<code>DBX_PROTOTYPE_BASE_URL\n服务基址，含版本路径，如 /v1\n\nDBX_PROTOTYPE_MODEL\n模型标识\n\nDBX_PROTOTYPE_API_KEY\n仅在服务要求授权时由你设置</code>'+
+    '<p class="note">远端只允许 HTTPS。本机 HTTP 请用 127.0.0.1。密钥不经过页面，无需粘贴到需求中。直接打开的 HTML 仅支持示例和 JSON 导入。</p>'+
+    '<p>也可复制提示词到你自己的 AI 工具，使用「打开」粘贴返回的项目 JSON。</p>',
+    [['查看提示词',manualPrompt],['知道了',closeDialog,'primary']]);
+}
+function manualPrompt(){
+  const prompt=systemPrompt+'\n\n虚构需求：'+$('#brief').value.trim();
+  dialog('手动生成','<p>尚未发送。请复制下方提示词给自己的 AI，仅使用虚构需求。获得回复后点击「导入 JSON」。</p><textarea readonly rows="9" id="prompt-output">'+esc(prompt)+'</textarea>',[['模型设置',setup],['导入 JSON',openProject],['全选提示词',()=>$('#prompt-output').select(),'primary']]);
+  $('#prompt-output').select();
+}
+function generate(){
+  if(!config.enabled)return manualPrompt();
+  const brief=$('#brief').value.trim();
+  if(!brief){message('请先填写虚构需求');$('#brief').focus();return}
+  const dest=config.mock?'本机模拟服务，无真实 AI 推理':config.loopback?'回环地址，服务本身可能转发请求':'将向以下远程模型发送虚构需求';
+  dialog('确认生成','<p>'+dest+'</p><code>'+esc(config.endpoint)+'\n'+esc(config.model)+'</code><pre>'+esc(brief)+'</pre>'+
+    '<p class="note">发送内容仅为上面的需求和固定格式说明。请确保没有真实数据、凭据或个人信息。生成后会替换当前原型，可撤销。</p>',
+    [['取消',closeDialog],['确认发送',()=>runGeneration(brief),'primary']]);
+}
+async function runGeneration(brief){
+  const id=Date.now()+'-'+Math.random().toString(36).slice(2);
+  busy=id;
+  function cancel(){
+    busy=null;closeDialog();message('已取消，当前原型未改变');
+    dbx.invoke('studio/cancel',{id}).catch(()=>{});
+  }
+  dialog(config.mock?'正在验证模拟接口':'正在生成原型','<p>等待结构化页面和模拟数据，最长约 60 秒。</p>',[['取消生成',cancel]],cancel);
+  try{
+    const reply=await dbx.invoke('studio/generate',{id,brief,confirmed:true},{timeoutMs:68000});
+    if(busy!==id)return;
+    const generated=normalize(reply.project,true);
+    apply(generated,config.mock?'模拟接口':'AI 生成');
+    closeDialog();message(config.mock?'已加载本机模拟响应，未使用真实 AI':'原型已生成，可点击试用');
+    document.querySelectorAll('[data-sample]').forEach(el=>el.classList.remove('active'));
+  }catch(err){
+    if(busy===id)dialog('生成未完成','<p>'+esc(err.message||'请检查模型设置')+'</p><p class="note">原型保持不变，未自动切换到模拟数据。</p>',[['模型设置',setup],['返回修改',closeDialog,'primary']]);
+  }finally{if(busy===id)busy=null}
+}
+function openProject(){
+  dialog('打开原型项目','<label>选择本地 JSON 文件<input type="file" accept="application/json,.json" id="file"></label><label>或粘贴项目 JSON<textarea id="source" rows="7" placeholder="支持带 JSON 代码块的模型回复"></textarea></label><p class="note">只读取页面配置和模拟记录。当前项目会被替换，可撤销。</p>',
+  [['取消',closeDialog],['打开项目',()=>{
+    const raw=$('#source').value.trim().replace(/^~{3}(?:json)?\s*|\s*~{3}$/gi,'').replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,'');
+    invariant(raw&&new TextEncoder().encode(raw).length<=1048576,'请提供 1 MiB 内的项目 JSON');
+    let obj;try{obj=JSON.parse(raw)}catch{throw Error('JSON 格式错误，请检查括号、引号和逗号')}
+    apply(obj,'导入项目');switchTab(true);
+    closeDialog();message('项目已打开，可以继续编辑');
+  },'primary']]);
+  $('#file').onchange=async e=>{
+    const file=e.target.files[0],source=$('#source');source.value='';
+    try{if(file){invariant(file.size<=1048576,'请选择不超过 1 MiB 的文件');source.value=await file.text();$('#modal-error').textContent=''}}
+    catch(err){$('#modal-error').textContent=err.message}
+  };
+}
+function exportDialog(){
+  dialog('导出原型','<p><strong>HTML 交互预览</strong><br>用浏览器离线打开，可搜索、跳转、填写表单。刷新后恢复初始记录。</p><p><strong>JSON 可编辑项目</strong><br>下次用「打开」恢复页面、字段和模拟数据。</p><p class="note">仅包含当前设计和已提交的模拟记录，不包含需求、模型设置或凭据。请检查记录均为虚构数据。</p>',[['保存 JSON',()=>download('json')],['导出 HTML',()=>download('html'),'primary']]);
+}
+async function download(kind){
+  const json=JSON.stringify(normalize(doc));
+  const content=kind==='json'?json:viewerDocument.replace('__STUDIO_DATA__',()=>json.replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026'));
+  const bytes=new TextEncoder().encode(content),name='prototype-'+Date.now()+'.'+kind,contentType=kind==='json'?'application/json':'text/html';
+  let path='';
+  const transfer=dbx?.fileTransfer;
+  if(dbx?.capabilities?.fileTransfer?.beginSave&&transfer){
+    const dest=await transfer.beginSave({name,contentType,size:bytes.length});
+    if(!dest)return;
+    try{
+      const step=Math.max(1,Math.min(65536,dest.chunkBytes||65536));
+      for(let i=0;i<bytes.length;i+=step){
+        const chunk=bytes.slice(i,i+step);
+        const r=await transfer.write(dest.handleId,i,chunk);
+        if(r?.written!==undefined&&r.written!==chunk.length)throw Error('写入不完整');
+      }
+      await transfer.finish(dest.handleId);
+    }catch(e){try{await transfer.cancel(dest.handleId)}catch{}throw e}
+  }else if(dbx){
+    const result=await dbx.invoke('studio/export',{kind,project:doc});
+    path=result.path;
+  }else{
+    const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([bytes],{type:contentType}));
+    link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),20000);
+  }
+  if(kind==='json')saved=json;
+  refreshHeader();
+  if(path)dialog('已保存到本机','<p>文件位置</p><code id="output-path">'+esc(path)+'</code><p class="note">点击路径全选，用 Ctrl+C 复制。</p>',[['完成',closeDialog,'primary']]);
+  else{closeDialog();message('已请求保存 '+kind.toUpperCase()+' 文件')}
+}

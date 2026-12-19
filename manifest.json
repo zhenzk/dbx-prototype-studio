@@ -1,0 +1,32 @@
+{
+  "manifest_version": 1,
+  "id": "com.zhenzk.prototype-studio",
+  "name": "原型工作室",
+  "publisher": "zhenzk",
+  "version": "0.1.0",
+  "description": "用虚构需求和模拟数据搭建交互原型。仅在确认后由本机后端调用已配置的模型。",
+  "icon": "assets/plugin.svg",
+  "permissions": [],
+  "engines": {
+    "dbx": ">=0.5.68",
+    "host_api": "1"
+  },
+  "entrypoints": {
+    "backend": {
+      "executable": "bin/dbx-plugin-dbx-prototype-studio"
+    },
+    "ui": {
+      "root": "ui",
+      "entry": "ui/index.html"
+    }
+  },
+  "contributions": [
+    {
+      "type": "workbench",
+      "id": "com.zhenzk.prototype-studio.workbench",
+      "label": "原型工作室",
+      "description": "生成、编辑、演示与导出产品原型",
+      "icon": "assets/plugin.svg"
+    }
+  ]
+}
