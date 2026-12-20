@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);
 const dbx=window.dbxPlugin;
-const samples=['项目管理','客户跟进','采购申请'];
-let doc=sample(0),base=clone(doc),activePage='list',activeIdx=-1,instance,origin='本地示例',presenting=false;
+const samples=['项目管理','客户跟进','采购申请','图书馆'];
+let doc=sample(3),base=clone(doc),activePage='home',activeIdx=-1,instance,origin='本地示例',presenting=false;
 let saved='',stack=[],future=[],config={},busy=null,dismissAction,timer;
 const current=()=>({doc,base,origin});
 const dirty=()=>JSON.stringify(doc)!==saved;
@@ -41,18 +41,20 @@ function remember(){
 function apply(next,label,reset=true){
   const safe=normalize(next);
   remember();doc=safe;
-  if(reset){base=clone(safe);activePage='list';activeIdx=-1}
+  if(reset){base=clone(safe);activePage=doc.system?.landing||'list';activeIdx=-1}
   if(label)origin=label;
   refresh();
 }
 function travel(undo){
   const from=undo?stack:future,to=undo?future:stack;
   if(!from.length||presenting)return;
-  to.push(current());({doc,base,origin}=from.pop());activePage='list';activeIdx=-1;refresh();
+  to.push(current());({doc,base,origin}=from.pop());activePage=doc.system?.landing||'list';activeIdx=-1;refresh();
 }
 function routes(){
-  const names={list:'列表',form:'表单',detail:'详情'};
-  $('#routes').innerHTML=['list','form','detail'].map(k=>'<button class="route '+(activePage===k?'active':'')+'" data-page="'+k+'">'+icon(k,17)+'<span>'+esc(doc.pages[k])+'</span><small>'+names[k]+'</small></button>').join('');
+  const names={home:'首页',list:'列表',form:'表单',detail:'详情',people:'关联',desk:'流程',report:'统计'};
+  const sections={...sectionNames(doc),form:doc.pages.form,detail:doc.pages.detail};
+  $('#page-count').textContent=Object.keys(sections).length;
+  $('#routes').innerHTML=Object.keys(sections).map(k=>'<button class="route '+(activePage===k?'active':'')+'" data-page="'+k+'">'+icon(({people:'ring',desk:'link',report:'chart'})[k]||k,17)+'<span>'+esc(sections[k])+'</span><small>'+names[k]+'</small></button>').join('');
 }
 function refresh(){
   refreshHeader();routes();
@@ -61,14 +63,14 @@ function refresh(){
     message,
     route(key,idx){
       activePage=key;activeIdx=idx;routes();
-      $('#path').textContent='preview / '+doc.title+' / '+(key==='form'&&idx>=0?'编辑'+doc.entity:doc.pages[key]);
+      $('#path').textContent='preview / '+doc.title+' / '+(key==='form'&&idx>=0?'编辑'+doc.entity:(sectionNames(doc)[key]||doc.pages[key]));
     },
     change(data){
       if(!presenting){remember();doc=data;refreshHeader()}
       message(presenting?'已更新演示副本':'已更新模拟数据');
     }
   });
-  if(p!=='list')instance.go(p,i);
+  if(p!==(doc.system?.landing||'list')||i>=0)instance.go(p,i);
   if(!$('#inspector').hidden)inspector();
 }
 function switchTab(edit){
@@ -89,6 +91,8 @@ function inspector(){
   $('#inspector').innerHTML=labeled('title','原型名称',doc.title,24)+labeled('entity','对象名称',doc.entity,10)+
     '<div class="cap">主题色</div><div class="swatches">'+Object.keys(accents).map((k,i)=>'<button aria-label="'+colorLabels[i]+'" title="'+colorLabels[i]+'" style="background:'+accents[k]+'" data-color="'+k+'" class="'+(doc.accent===k?'selected':'')+'">'+(doc.accent===k?icon('check',15):'')+'</button>').join('')+'</div>'+
     pageKeys.map((k,i)=>labeled('page-'+k,['列表页标题','详情页标题','新建按钮与表单标题'][i],doc.pages[k],24)).join('')+
+    (doc.system?['home','role','desk','report'].map((k,i)=>labeled('system-'+k,['首页标题','关联角色','业务模块','报表标题'][i],doc.system[k],16)).join(''):'')+
+    '<button id="workflow" class="btn wide">'+icon('link')+(doc.system?'设计业务流程':'添加系统首页')+'</button>'+
     '<div class="nav-config"><label>点击记录<select id="nav-row"><option value="detail">查看详情</option><option value="form">直接编辑</option></select></label><label>保存后<select id="nav-save"><option value="detail">查看详情</option><option value="list">返回列表</option></select></label></div>'+
     '<div class="note">名称失焦或按回车即应用，编辑后可撤销。</div><div class="line"><strong class="cap">字段 · '+doc.fields.length+'</strong><button class="text-btn" id="add-field">'+icon('plus',14)+'添加字段</button></div>'+
     doc.fields.map((f,i)=>'<button data-field="'+i+'" class="field-link"><i>'+String(i+1).padStart(2,'0')+'</i><span>'+esc(f.label)+(f.required?' *':'')+'</span><small>'+fieldTypes[f.type]+'</small>'+icon('arrow',14)+'</button>').join('')+
@@ -105,7 +109,8 @@ function inspector(){
     el.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)el.blur()};
     el.onchange=()=>{
       const next=clone(doc);
-      if(el.id.startsWith('page-'))next.pages[el.id.slice(5)]=el.value;
+      if(el.id.startsWith('system-'))next.system[el.id.slice(7)]=el.value;
+      else if(el.id.startsWith('page-'))next.pages[el.id.slice(5)]=el.value;
       else next[el.id]=el.value;
       try{
         updateDesign(next);el.value=el.value.trim();el.defaultValue=el.value;
@@ -126,6 +131,11 @@ function editField(index){
     const next=clone(doc),type=$('#type').value,to=Number($('#position').value);
     const f={label:$('#label').value.trim(),type,required:$('#required').checked};
     if(type==='select')f.options=$('#options').value.split(/[,，]/).map(s=>s.trim());
+    if(next.system&&next.system.state===old.label&&old.label){
+      invariant(type==='select','流程状态须保留下拉类型');
+      next.system.state=f.label;
+      if(JSON.stringify(f.options)!==JSON.stringify(old.options))delete next.system.moves;
+    }
     next.fields.splice(index,1);next.fields.splice(to,0,f);
     next.rows.forEach((r,i)=>{
       let v=r.splice(index,1)[0]??'';
@@ -137,7 +147,7 @@ function editField(index){
     apply(next,null);closeDialog();
   }
   const actions=[['取消',closeDialog],['应用字段',save,'primary']];
-  if(index&&!adding)actions.unshift(['删除字段',()=>dialog('删除字段','将从所有模拟记录中移除「'+esc(old.label)+'」。',[['取消',closeDialog],['确认删除',()=>{const n=clone(doc);n.fields.splice(index,1);n.rows.forEach(r=>r.splice(index,1));apply(n,null);closeDialog()},'warn']]),'warn']);
+  if(index&&!adding&&doc.system?.state!==old.label)actions.unshift(['删除字段',()=>dialog('删除字段','将从所有模拟记录中移除「'+esc(old.label)+'」。',[['取消',closeDialog],['确认删除',()=>{const n=clone(doc);n.fields.splice(index,1);n.rows.forEach(r=>r.splice(index,1));apply(n,null);closeDialog()},'warn']]),'warn']);
   dialog(adding?'添加字段':'编辑字段',html,actions);
   const update=()=>$('#options').parentElement.hidden=$('#type').value!=='select';
   $('#type').onchange=update;update();$('#label').focus();
@@ -274,4 +284,34 @@ async function download(kind){
   refreshHeader();
   if(path)dialog('已保存到本机','<p>文件位置</p><code id="output-path">'+esc(path)+'</code><p class="note">点击路径全选，用 Ctrl+C 复制。</p>',[['完成',closeDialog,'primary']]);
   else{closeDialog();message('已请求保存 '+kind.toUpperCase()+' 文件')}
+}
+function editWorkflow(){
+  const next=clone(doc),s=next.system;
+  if(!s){next.system={};apply(next,null);message('已添加首页和关联模块，可撤销');return}
+  const choices=next.fields.filter(f=>f.type==='select');
+  if(!choices.length){message('先添加一个下拉字段作为业务状态');return}
+  const options=(list,current)=>list.map(v=>'<option '+(v===current?'selected':'')+'>'+esc(v)+'</option>').join('');
+  const modes=['选择人员','保留关联','解除关联'];
+  const codes=['pick','keep','clear'];
+  function draw(){
+    const states=choices.find(f=>f.label===s.state).options;
+    dialog('设计业务流程','<label>状态字段<select id="flow-state">'+options(choices.map(f=>f.label),s.state)+'</select></label>'+
+      '<p class="note">每条操作定义一次状态变化。切换状态字段会清空当前操作，应用后才生效。</p>'+
+      s.moves.map(([a,b,l,m],i)=>'<section class="flow-card"><div class="line"><strong>操作 '+(i+1)+'</strong><button class="text-btn" data-drop="'+i+'">移除</button></div>'+
+      '<div class="nav-config"><label>当前状态<select>'+options(states,a)+'</select></label><label>目标状态<select>'+options(states,b)+'</select></label></div>'+
+      '<div class="nav-config"><label>按钮文案<input maxlength="16" value="'+esc(l)+'"></label><label>人员规则<select>'+options(modes,modes[codes.indexOf(m)])+'</select></label></div></section>').join(''),
+      [['取消',closeDialog],['增加操作',()=>{read();invariant(s.moves.length<20,'最多 20 个操作');s.moves.push([states[0],states[1],'办理','pick']);draw();$('#footer').scrollIntoView({block:'nearest'})}],['应用流程',()=>{
+        read();invariant(new Set(s.moves.map(m=>JSON.stringify([m[0],m[2]]))).size===s.moves.length,'同一状态下的按钮名称应不同');
+        apply(next,null);closeDialog();instance.go('desk');
+      },'primary']]);
+    function read(){
+      s.moves=Array.from(document.querySelectorAll('.flow-card'),card=>{
+        const [a,b,l,m]=card.querySelectorAll('select,input');
+        return [a.value,b.value,l.value,codes[m.selectedIndex]];
+      });
+    }
+    $('#flow-state').onchange=e=>{s.state=e.target.value;s.moves=[];draw()};
+    document.querySelectorAll('[data-drop]').forEach(el=>el.onclick=()=>{read();s.moves.splice(+el.dataset.drop,1);draw()});
+  }
+  draw();
 }

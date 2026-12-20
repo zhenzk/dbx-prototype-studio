@@ -20,6 +20,15 @@ function serve(port=0) {
           pages:{list:entity+'列表',detail:entity+'详情',form:'新增'+entity},
           fields:[{label:book?'书名':'事项',type:'text',required:true},{label:book?'馆区':'地点',type:'text'},{label:book?'入馆日期':'日期',type:'date'},{label:'状态',type:'select',required:true,options:book?['可借','借出']:['待确认','已确认']}],
           rows:Array.from({length:6},(_,i)=>[book?['月光档案','海风集','远山来信','纸上城市','星岛手记','云朵图鉴'][i]:'参观 '+(i+1),i%2?'北馆':'南馆','2026-10-1'+i,(book?['可借','借出']:['待确认','已确认'])[i%2]])};
+        if(brief.includes('采购')){
+          project.title='采购中心';project.entity='申请';
+          project.pages={list:'采购清单',detail:'采购详情',form:'发起采购'};
+          project.fields[0].label='物料';project.fields[1].label='部门';
+          project.fields[3].options=['待提交','审核中','已批准'];
+          project.rows=[['投影仪','设计部','2026-10-01','待提交'],['阅读灯','行政部','2026-10-02','审核中']];
+          project.system={home:'采购概览',role:'审批人',desk:'采购审批',report:'采购分析',state:'状态',people:['小澄','小海'],
+            moves:[['待提交','审核中','提交审批','pick'],['审核中','已批准','批准','keep'],['审核中','待提交','退回','clear']]};
+        }
         if(brief.includes('异常结构')) project.fields[0].type='script';
         const respond=()=>{if(!res.destroyed)res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({choices:[{message:{role:'assistant',content:JSON.stringify(project)},finish_reason:'stop'}]}))};
         if(brief.includes('慢响应'))setTimeout(respond,1600);else respond();

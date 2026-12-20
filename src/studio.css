@@ -117,3 +117,8 @@ body.show .workspace{display:flex}body.show .canvas{flex:1}body.show #present{ma
 @media(max-height:740px){.topbar{height:52px}aside{gap:14px;padding-top:12px}#brief{height:95px}.samples{margin-top:12px}.pages{padding-top:14px;margin-top:14px}.route{padding:8px}#routes{gap:2px}.stage{padding-block:13px}.toolbar{height:46px}}
 @media(max-width:760px){.brand span,.topbar #open span,.topbar #project-name svg,.divide,#dimensions,.status #hint{display:none}.btn{padding:7px 9px}.topbar .btn.flat{padding:4px}.topbar{gap:4px;padding:0 8px}.history{padding-right:2px;gap:0}.history .square{width:25px}.brand i{width:25px;height:25px;border-radius:7px}.brand svg{width:17px;height:17px}.workspace{display:flex;flex-direction:column;overflow:auto}.canvas{flex:none;height:78dvh;min-height:485px;order:-1}.stage{padding:9px}aside{display:block;flex:none;border:0;border-top:1px solid var(--border)}aside nav,.aside-end{margin-bottom:14px}.aside-end{margin-top:20px}body.show .canvas{height:auto}.toolbar{padding:0 9px}.status{min-height:26px;justify-content:center;padding:3px}.chrome{height:32px}.btn#reset{font-size:12px}.address{width:70%}}
 @media(max-width:460px){.workspace:not(.show) .canvas{height:68dvh}.topbar #project-name{font-size:12px;max-width:24%}.history{gap:0}.topbar .btn{font-size:12px}.live{font-size:12px}.screens button{width:30px}#present i{display:none}body.show #project-name{max-width:55%}}
+.flow-card{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:12px 14px;margin:10px 0}
+.flow-card .line{margin-bottom:8px}
+.flow-card .nav-config{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.flow-card label{min-width:0}
+#workflow{margin:0 0 16px}

@@ -1,5 +1,5 @@
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-$('#brief').value=briefs[0];
+$('#brief').value=briefs[3];
 $('#brief').oninput=()=>{
   $('#counter').textContent=$('#brief').value.length+' / 1600';
   document.querySelectorAll('[data-sample]').forEach(el=>el.classList.toggle('active',briefs[+el.dataset.sample]===$('#brief').value));
@@ -33,6 +33,7 @@ $('#inspector').onclick=e=>{
   const btn=e.target.closest('button');if(!btn)return;
   if(btn.dataset.color){const next=clone(doc);next.accent=btn.dataset.color;updateDesign(next);inspector()}
   if(btn.dataset.field!==undefined)editField(+btn.dataset.field);
+  if(btn.id==='workflow')editWorkflow();
   if(btn.id==='add-field')editField(doc.fields.length);
 };
 $('#present').onclick=()=>{
@@ -41,11 +42,15 @@ $('#present').onclick=()=>{
   $('#present span').textContent=presenting?'退出演示':'演示';
   $('#present i').innerHTML=icon(presenting?'x':'play');
   $('#project-name').disabled=presenting;
-  activePage='list';activeIdx=-1;refresh();
+  activePage=doc.system?.landing||'list';activeIdx=-1;refresh();
 };
 $('#reset').onclick=()=>{
-  if(presenting){activePage='list';activeIdx=-1;refresh()}
-  else apply({...doc,rows:clone(base.rows)},null);
+  if(presenting){activePage=doc.system?.landing||'list';activeIdx=-1;refresh()}
+  else{
+    const next=clone(doc);next.rows=clone(base.rows);
+    if(next.system)for(const key of ['people','owners','history'])next.system[key]=clone(base.system[key]);
+    apply(next,null);
+  }
   message('已重置模拟记录和筛选条件');
 };
 for(const mode of ['wide','narrow'])$('#'+mode).onclick=()=>{

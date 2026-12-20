@@ -56,6 +56,10 @@ function normalize(value,generated=false){
   const navigation={row:value.navigation?.row??'detail',save:value.navigation?.save??'detail'};
   invariant(['detail','form'].includes(navigation.row)&&['detail','list'].includes(navigation.save),'页面跳转目标不受支持');
   const output={version:1,title,entity,accent,pages,navigation,fields,rows};
+  if(value.system||generated){
+    invariant(!value.system||typeof value.system==='object'&&!Array.isArray(value.system),'系统配置格式错误');
+    output.system=systemPlan(value.system||{},output);
+  }
   invariant(new TextEncoder().encode(JSON.stringify(output)).length<=180*1024,'项目超过 180 KiB，请减少模拟记录');
   return output;
 }
@@ -95,3 +99,45 @@ function icon(name,size=16){
   return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>';
 }
 if(typeof module!=='undefined')module.exports={normalize,esc,validCell};
+
+function systemPlan(spec,doc){
+  const book=/图书|书籍|馆藏|桌游|借阅/.test(doc.entity+doc.title);
+  const text=(v,d)=>word(v??d,'模块名称',16);
+  const state=doc.fields.find(f=>f.type==='select'&&f.label===spec.state)
+    ||doc.fields.find(f=>f.type==='select'&&/状态|阶段|进度/.test(f.label))
+    ||doc.fields.find(f=>f.type==='select');
+  const opts=state?.options||[];
+  const people=spec.people??['苏云','陈冬','陆洲','章青','许禾'];
+  invariant(Array.isArray(people)&&people.length>0&&people.length<=80,'关联人员需要 1 至 80 人');
+  const names=people.map(p=>word(p,'人员名称',16));
+  invariant(new Set(names).size===names.length,'关联人员名称不能重复');
+  const free=opts.find(x=>/可借|在馆|空闲|可用/.test(x));
+  const borrowed=opts.find(x=>/借出|在借|借阅中/.test(x));
+  const lending=book&&free&&borrowed;
+  const fallback=lending?[[free,borrowed,'登记借出','pick'],[borrowed,free,'确认归还','clear']]:
+    opts.map((o,i)=>[o,opts[(i+1)%opts.length],'转为'+opts[(i+1)%opts.length],'pick']);
+  const moves=spec.moves??fallback;
+  invariant(Array.isArray(moves)&&moves.length<=20,'业务操作格式错误');
+  const actions=moves.map(m=>{
+    invariant(Array.isArray(m)&&opts.includes(m[0])&&opts.includes(m[1])&&m[0]!==m[1]&&['pick','keep','clear'].includes(m[3]),'业务操作需对应状态选项及人员规则');
+    return [m[0],m[1],word(m[2],'操作名称',16),m[3]];
+  });
+  const col=doc.fields.indexOf(state);
+  const owners=spec.owners??doc.rows.map((row,i)=>{
+    const active=actions.some(m=>m[1]===row[col]&&m[3]==='pick')&&!actions.some(m=>m[1]===row[col]&&m[3]==='clear');
+    return active?names[i%names.length]:'';
+  });
+  invariant(Array.isArray(owners)&&owners.length===doc.rows.length&&owners.every(x=>x===''||names.includes(x)),'关联人员与主记录不匹配');
+  const history=spec.history??[];
+  invariant(Array.isArray(history)&&history.length<=60,'操作记录最多 60 条');
+  return {home:text(spec.home,'工作台首页'),role:text(spec.role,book?'读者':'成员'),desk:text(spec.desk,book?'借阅归还':'业务办理'),
+    report:text(spec.report,'统计报表'),landing:spec.landing==='list'?'list':'home',state:state?.label||'',
+    people:names,owners:[...owners],moves:actions,history:history.map(r=>{
+      invariant(Array.isArray(r)&&r.length===4,'操作记录无效');
+      return r.map((v,i)=>word(v,'操作记录',[120,24,16,16][i]));
+    })};
+}
+function sectionNames(d){
+  const s=d.system;
+  return s?{home:s.home,list:d.pages.list,people:s.role+'管理',desk:s.desk,report:s.report}: {list:d.pages.list};
+}

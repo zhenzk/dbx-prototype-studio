@@ -3,8 +3,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {normalize,esc}=require('../src/model.js');
 const sample=new Function(fs.readFileSync('src/model.js','utf8')+'\n'+fs.readFileSync('src/samples.js','utf8')+'\nreturn sample')();
-test('all three editable examples round-trip without precision loss',()=>{
- for (let i=0;i<3;i++){const doc=sample(i);assert.deepEqual(normalize(JSON.parse(JSON.stringify(doc)),true),doc)}
+test('all four editable examples round-trip without precision loss',()=>{
+ for (let i=0;i<4;i++){const doc=sample(i);assert.deepEqual(normalize(JSON.parse(JSON.stringify(doc)),true),doc)}
 });
 test('only declared data properties pass normalization',()=>{
  const doc=sample(1),trusted=structuredClone(doc);
@@ -23,7 +23,7 @@ test('reject wrong versions, prototype keys, shapes and invalid values',()=>{
  }
 });
 test('numeric, empty and oversized projects are checked',()=>{
- const p=sample(2);p.rows[0][2]=123;assert.equal(normalize(p).rows[0][2],'123');
+ const p=sample(2);delete p.system;p.rows[0][2]=123;assert.equal(normalize(p).rows[0][2],'123');
  p.rows[0][2]='00100000000000000001';assert.equal(normalize(p).rows[0][2],p.rows[0][2]);
  p.rows[0][2]='3e5';assert.throws(()=>normalize(p));
  p.rows=[];assert.equal(normalize(p).rows.length,0);assert.throws(()=>normalize(p,true));

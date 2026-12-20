@@ -98,6 +98,68 @@
  .viewer td:not(:first-child):not(.v-actions):before{content:attr(data-label);color:var(--sub);font-size:12px;flex:1;min-width:64px}
  .viewer td.v-actions{position:absolute;top:15px;right:10px;gap:0;padding:0}
 }
+/* Workbench and standalone system navigation */
+.standalone:has(.sys-shell){height:100dvh;display:flex;flex-direction:column}
+.standalone:has(.sys-shell)>header{padding:8px 20px}
+.standalone:has(.sys-shell)>header strong{display:none}
+.sys-shell{display:grid;grid-template-columns:192px minmax(0,1fr);min-height:100%;align-items:stretch}
+.sys-main{min-width:0;container-type:inline-size}
+.sys-nav{background:#152438;padding:22px 12px;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.sys-nav strong,.sys-nav small{display:flex;align-items:center;gap:10px}
+.sys-nav strong{color:white;font-size:16px;overflow-wrap:anywhere;margin:0 8px 22px}
+.sys-nav strong svg{color:#71dacc}
+.viewer .sys-nav button{background:none;color:#c0cbdb;border:0;justify-content:flex-start;text-align:left;padding:12px 14px;gap:12px;overflow-wrap:anywhere}
+.viewer .sys-nav button:hover{background:#ffffff10}
+.viewer .sys-nav .here,.viewer .sys-nav .here:hover{background:var(--a);color:white;font-weight:600}
+.viewer .sys-nav small{margin-top:20px;padding:14px 12px;color:#98a9c3;border-top:1px solid #ffffff18}
+.sys-banner{background:radial-gradient(circle at 78% 150%,transparent 87px,#ffffff12 88px 112px,transparent 113px 140px,#ffffff0e 141px 166px,transparent 167px),linear-gradient(112deg,color-mix(in srgb,var(--a) 48%,#102038),var(--a));padding:24px 28px;color:white;display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:15px;margin-bottom:18px}
+.viewer .sys-banner small{color:#ffffffcc;margin-bottom:6px;letter-spacing:.7px}
+.viewer .sys-banner h1{font-size:26px;line-height:1.25;color:white}
+.viewer .sys-banner button{color:var(--a);white-space:nowrap;border:none;font-weight:650}
+.sys-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:start}
+.sys-panel{min-width:0;background:white;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px;box-shadow:0 3px 9px #19365104}
+.viewer .sys-panel h2{font-size:15px;margin:0 0 10px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+.sys-row{display:flex;align-items:center;gap:12px;padding:12px 0;overflow-wrap:anywhere}
+.sys-row+.sys-row{border-top:1px solid var(--line)}
+.sys-row>div{flex:1;min-width:0}
+.sys-row>span{color:var(--a);background:var(--soft);font-size:12px;border-radius:12px;padding:3px 9px}
+.viewer .sys-row button{padding:7px 10px;max-width:55%;overflow-wrap:anywhere}
+.viewer .sys-row .sys-title{padding:0;border:0;font-weight:600;text-align:left;max-width:100%;color:var(--a)}
+.viewer .sys-row .v-btn:hover{background:var(--soft);color:var(--a)}
+.viewer .sys-row .tone{width:32px;height:32px}
+.sys-tags{display:flex;flex-wrap:wrap;gap:6px;overflow-wrap:anywhere}
+.sys-tags button{max-width:100%}
+.sys-bar{padding:7px 0}
+.sys-bar>div:first-child{display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px}
+.sys-bar>div:last-child{background:#eef1f5;border-radius:6px;height:9px;overflow:hidden}
+.sys-bar i{height:100%;display:block;border-radius:6px}
+.sys-task{flex-wrap:wrap}
+.sys-task>div{min-width:120px}
+.viewer .sys-task select{width:130px}
+.sys-panel [role=alert]:empty{display:none}
+.viewer .sys-panel [role=alert]{color:#b03148;width:100%}
+@container (max-width:970px){
+ .sys-shell{display:block}
+ .sys-nav{flex-direction:row;overflow:auto;gap:4px;padding:8px}
+ .sys-nav strong,.viewer .sys-nav small{display:none}
+ .viewer .sys-nav button{flex:none;padding:8px 10px;gap:6px;white-space:nowrap}
+}
+@container (max-width:700px){
+ .sys-grid{display:block}
+ .sys-panel{padding:15px}
+ .sys-banner{padding:18px}
+ .viewer .sys-banner h1{font-size:21px}
+ .sys-task>div{flex-basis:100%}
+ .viewer .sys-nav button{font-size:12px;padding:8px}
+ .sys-row{gap:7px}
+}
+@container (max-width:460px){
+ .sys-nav{flex-wrap:wrap}
+ .sys-nav svg{display:none}
+ .viewer .sys-nav button{padding:6px 7px}
+ .viewer .sys-banner button{padding:7px 9px;font-size:12px}
+ .viewer .sys-task select{width:110px}
+}
 </style></head><body class="standalone"><header><strong id="name"></strong><span>交互原型 · 模拟数据</span><button id="reset">重置试用</button></header><main id="viewer"></main><script id="project" type="application/json">__STUDIO_DATA__</script><script>'use strict';
 const accents={indigo:'#6052e8',teal:'#098274',blue:'#2868d8',rose:'#ca4975',amber:'#ab6015'};
 const fieldTypes={text:'单行文本',select:'下拉选项',date:'日期',number:'数字',textarea:'多行文本'};
@@ -156,6 +218,10 @@ function normalize(value,generated=false){
   const navigation={row:value.navigation?.row??'detail',save:value.navigation?.save??'detail'};
   invariant(['detail','form'].includes(navigation.row)&&['detail','list'].includes(navigation.save),'页面跳转目标不受支持');
   const output={version:1,title,entity,accent,pages,navigation,fields,rows};
+  if(value.system||generated){
+    invariant(!value.system||typeof value.system==='object'&&!Array.isArray(value.system),'系统配置格式错误');
+    output.system=systemPlan(value.system||{},output);
+  }
   invariant(new TextEncoder().encode(JSON.stringify(output)).length<=180*1024,'项目超过 180 KiB，请减少模拟记录');
   return output;
 }
@@ -196,12 +262,153 @@ function icon(name,size=16){
 }
 if(typeof module!=='undefined')module.exports={normalize,esc,validCell};
 
+function systemPlan(spec,doc){
+  const book=/图书|书籍|馆藏|桌游|借阅/.test(doc.entity+doc.title);
+  const text=(v,d)=>word(v??d,'模块名称',16);
+  const state=doc.fields.find(f=>f.type==='select'&&f.label===spec.state)
+    ||doc.fields.find(f=>f.type==='select'&&/状态|阶段|进度/.test(f.label))
+    ||doc.fields.find(f=>f.type==='select');
+  const opts=state?.options||[];
+  const people=spec.people??['苏云','陈冬','陆洲','章青','许禾'];
+  invariant(Array.isArray(people)&&people.length>0&&people.length<=80,'关联人员需要 1 至 80 人');
+  const names=people.map(p=>word(p,'人员名称',16));
+  invariant(new Set(names).size===names.length,'关联人员名称不能重复');
+  const free=opts.find(x=>/可借|在馆|空闲|可用/.test(x));
+  const borrowed=opts.find(x=>/借出|在借|借阅中/.test(x));
+  const lending=book&&free&&borrowed;
+  const fallback=lending?[[free,borrowed,'登记借出','pick'],[borrowed,free,'确认归还','clear']]:
+    opts.map((o,i)=>[o,opts[(i+1)%opts.length],'转为'+opts[(i+1)%opts.length],'pick']);
+  const moves=spec.moves??fallback;
+  invariant(Array.isArray(moves)&&moves.length<=20,'业务操作格式错误');
+  const actions=moves.map(m=>{
+    invariant(Array.isArray(m)&&opts.includes(m[0])&&opts.includes(m[1])&&m[0]!==m[1]&&['pick','keep','clear'].includes(m[3]),'业务操作需对应状态选项及人员规则');
+    return [m[0],m[1],word(m[2],'操作名称',16),m[3]];
+  });
+  const col=doc.fields.indexOf(state);
+  const owners=spec.owners??doc.rows.map((row,i)=>{
+    const active=actions.some(m=>m[1]===row[col]&&m[3]==='pick')&&!actions.some(m=>m[1]===row[col]&&m[3]==='clear');
+    return active?names[i%names.length]:'';
+  });
+  invariant(Array.isArray(owners)&&owners.length===doc.rows.length&&owners.every(x=>x===''||names.includes(x)),'关联人员与主记录不匹配');
+  const history=spec.history??[];
+  invariant(Array.isArray(history)&&history.length<=60,'操作记录最多 60 条');
+  return {home:text(spec.home,'工作台首页'),role:text(spec.role,book?'读者':'成员'),desk:text(spec.desk,book?'借阅归还':'业务办理'),
+    report:text(spec.report,'统计报表'),landing:spec.landing==='list'?'list':'home',state:state?.label||'',
+    people:names,owners:[...owners],moves:actions,history:history.map(r=>{
+      invariant(Array.isArray(r)&&r.length===4,'操作记录无效');
+      return r.map((v,i)=>word(v,'操作记录',[120,24,16,16][i]));
+    })};
+}
+function sectionNames(d){
+  const s=d.system;
+  return s?{home:s.home,list:d.pages.list,people:s.role+'管理',desk:s.desk,report:s.report}: {list:d.pages.list};
+}
+
 function mountViewer(root,source,hooks={}){
-  let data=normalize(source),page='list',idx=-1,from='list',query='',filter='',offset=0,askDelete=false;
+  let data=normalize(source),page=data.system?.landing||'list',idx=-1,from='list',query='',filter='',offset=0,askDelete=false;
   const size=5;
   const $=s=>root.querySelector(s);
   const action=(id,text,cls='',extra='')=>'<button type="button" class="'+cls+'" data-action="'+id+'" '+extra+'>'+text+'</button>';
+  function log(next,i,label,person){
+    const s=next.system;
+    if(!s)return;
+    s.history.unshift([next.rows[i][0],label,person||'未分配',next.rows[i][statusColumn()]||'已记录']);
+    s.history.length=Math.min(60,s.history.length);
+  }
+  const head=(label,extra='')=>'<div class="v-heading"><h1>'+esc(label)+'</h1>'+extra+'</div>';
+  const strip=(label,html)=>'<section class="sys-panel"><h2>'+esc(label)+'</h2>'+html+'</section>';
+  const jump=(k,text,cls='')=>action('section',text,cls,'data-section="'+k+'"');
+  const sectionIcon={home:'home',list:'list',people:'ring',desk:'link',report:'chart'};
+  function layout(body){
+    if(!data.system)return '<div class="v-content">'+body+'</div>';
+    const section=page==='form'||page==='detail'?'list':page;
+    const nav=Object.entries(sectionNames(data)).map(([k,v])=>jump(k,icon(sectionIcon[k],17)+esc(v),k===section?'here':'')).join('');
+    return '<div class="sys-shell"><nav class="sys-nav"><strong>'+icon('stack',23)+esc(data.title)+'</strong>'+nav+
+      '<small>'+icon('shield',14)+'模拟工作区</small></nav><div class="sys-main"><div class="v-content">'+body+'</div></div></div>';
+  }
+  function metrics(){
+    const s=data.system,k=statusColumn(),opts=data.fields[k]?.options||[];
+    const box=(name,n,g,index,attrs)=>action('metric','<i class="tone t'+index+'">'+icon(g,19)+'</i><div><small>'+esc(name)+'</small><strong>'+n+'</strong></div>','v-stat',attrs);
+    return '<div class="v-stats">'+box('全部'+data.entity,data.rows.length,'stack',0,'data-k="-1"')+
+      opts.slice(0,2).map((v,j)=>box(v,data.rows.filter(r=>r[k]===v).length,j?'clock':'done',j?1:2,'data-k="'+j+'"')).join('')+
+      box(s.role+'人数',s.people.length,'ring',4,'data-k="-2"')+'</div>';
+  }
+  function distribution(k){
+    const f=data.fields[k],sizes=f.options.map(o=>data.rows.filter(r=>r[k]===o).length);
+    const total=data.rows.length;
+    const parts=f.options.map((o,i)=>'<div class="sys-bar"><div><span>'+esc(o)+'</span><b>'+sizes[i]+' · '+Math.round(100*sizes[i]/(total||1))+'%</b></div><div><i style="width:'+100*sizes[i]/(total||1)+'%;background:'+['var(--a)','#e6a348','#6883cd','#b270ac','#84b7ae'][i%5]+'"></i></div></div>').join('');
+    return strip(f.label+'分布',parts+(sizes.reduce((a,b)=>a+b,0)<total?'<small>未填写的记录计入总数</small>':''));
+  }
+  function activity(){
+    return strip('最近动态',data.system.history.slice(0,8).map(([title,op,person,state])=>'<div class="sys-row"><i class="tone t2">'+icon('check')+'</i><div><b>'+esc(title)+'</b><small>'+esc(person)+' · '+esc(op)+'</small></div><span>'+esc(state)+'</span></div>').join('')||'<p class="muted">办理一次业务后，这里将显示最新变化。</p>');
+  }
+  function home(){
+    const s=data.system,k=statusColumn();
+    const queue=data.rows.map((row,i)=>({row,i})).filter(({row})=>s.moves.some(m=>m[0]===row[k])).slice(0,5);
+    return '<section class="sys-banner"><div><small>'+esc(data.title)+'　/　总览</small><h1>'+esc(s.home)+'</h1></div>'+jump('desk',esc(s.desk)+icon('arrow'),'v-btn')+'</section>'+
+      metrics()+'<div class="sys-grid">'+strip('快捷办理',queue.map(({row,i})=>'<div class="sys-row"><div><b>'+esc(row[0])+'</b><small>'+esc(row[k])+'</small></div>'+action('process',esc(s.moves.find(m=>m[0]===row[k])[2])+icon('arrow',13),'v-btn','data-i="'+i+'"')+'</div>').join('')||jump('list','查看'+esc(data.pages.list),'v-btn'))+
+      '<div>'+(k>=0?distribution(k):'')+activity()+'</div></div>';
+  }
+  function people(){
+    const s=data.system;
+    return head(s.role+'管理')+strip('新增'+s.role,'<div class="sys-row"><input id="sys-new" aria-label="新增人员姓名" maxlength="16" placeholder="填写虚构姓名">'+action('add-person','添加','v-btn solid')+'</div><div id="sys-error" role="alert"></div>')+
+      '<div class="sys-grid">'+s.people.map((name,j)=>{
+        const linked=data.rows.map((r,i)=>s.owners[i]===name?action('view',esc(r[0])+icon('arrow',12),'v-btn','data-i="'+i+'"'):'').filter(Boolean);
+        return '<section class="sys-panel"><div class="sys-row"><i class="tone t'+j%5+'">'+esc(Array.from(name)[0])+'</i><div><b>'+esc(name)+'</b><small>关联'+esc(data.entity)+' · '+linked.length+'</small></div>'+action('rename','编辑','v-btn','data-i="'+j+'"')+'</div>'+
+          (j===idx?'<div class="sys-row"><input id="sys-person" aria-label="修改姓名" value="'+esc(name)+'" maxlength="16">'+action('save-person','保存','v-btn solid','data-i="'+j+'"')+'</div>':'')+'<div class="sys-tags">'+linked.join('')+'</div></section>';
+      }).join('')+'</div>';
+  }
+  function desk(){
+    const s=data.system,k=statusColumn();
+    const items=data.rows.map((r,i)=>{
+      const controls=s.moves.map(([a,b,label,mode],j)=>a===r[k]?action('move',esc(label),'v-btn '+(mode==='clear'?'':'solid'),'data-i="'+i+'" data-move="'+j+'"'):'').join('');
+      const picked=s.owners[i];
+      const pickable=s.moves.some(([a,b,l,mode])=>a===r[k]&&mode==='pick');
+      return '<div class="sys-row sys-task" data-task="'+i+'"><div>'+action('view',esc(r[0]),'sys-title','data-i="'+i+'"')+'<small>'+esc(r[k]||data.entity)+' · '+esc(picked||'未关联'+s.role)+'</small></div>'+
+        (pickable||!s.moves.length?'<select id="sys-pick-'+i+'" aria-label="选择'+esc(s.role)+'"><option value="">选择'+esc(s.role)+'</option>'+s.people.map(p=>'<option '+(picked===p?'selected':'')+'>'+esc(p)+'</option>').join('')+'</select>':'')+
+        (controls||(!s.moves.length?action('assign','关联','v-btn solid','data-i="'+i+'"'):'<small>流程结束</small>'))+'<small role="alert"></small></div>';
+    });
+    return head(s.desk,jump('list','查看全部','v-btn'))+metrics()+
+      strip(idx>=0?'当前办理':'业务清单',(idx>=0&&items[idx]?items[idx]+jump('desk','返回办理清单','v-btn'):items.join(''))||'暂无记录')+activity();
+  }
+  function report(){
+    const s=data.system;
+    return head(s.report)+metrics()+'<div class="sys-grid"><div>'+data.fields.map((f,k)=>f.type==='select'?distribution(k):'').join('')+
+      strip(s.role+'关联排行',s.people.map(p=>[p,s.owners.filter(v=>v===p).length]).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([n,c])=>'<div class="sys-row"><div>'+esc(n)+'</div><b>'+c+'</b></div>').join(''))+'</div>'+activity()+'</div>';
+  }
+  function systemAction(btn,i){
+    const op=btn.dataset.action;
+    if(op==='section'){query=filter='';offset=0;go(btn.dataset.section);return true}
+    if(op==='metric'){
+      const n=+btn.dataset.k;
+      filter=data.fields[statusColumn()]?.options[n]||'';query='';offset=0;go(n===-2?'people':'list');return true;
+    }
+    if(op==='process'||op==='rename'){go(op==='rename'?'people':'desk',i);return true}
+    if(!['move','assign','save-person','add-person'].includes(op))return false;
+    const next=clone(data),s=next.system;
+    try{
+      if(op==='save-person'||op==='add-person'){
+        const edit=op==='save-person',name=word($(edit?'#sys-person':'#sys-new').value,'姓名',16);
+        if(edit){s.owners=s.owners.map(n=>n===s.people[i]?name:n);s.people[i]=name}
+        else s.people.push(name);
+        commit(next,'people');
+      }else{
+        const move=s.moves[+btn.dataset.move],person=$('#sys-pick-'+i)?.value||'';
+        const mode=move?.[3]||'pick',actor=mode==='pick'?person:s.owners[i];
+        invariant(mode!=='pick'||person,'请先选择'+s.role);
+        if(move)next.rows[i][statusColumn()]=move[1];
+        s.owners[i]=mode==='clear'?'':actor;
+        log(next,i,move?.[2]||'关联',actor);commit(next,'desk',idx);
+      }
+    }catch(err){
+      const msg=btn.closest('.sys-task')?.querySelector('[role=alert]')||$('#sys-error');
+      msg.textContent=err.message;msg.scrollIntoView({block:'nearest'});
+    }
+    return true;
+  }
+
   function statusColumn(){
+    if(data.system)return data.fields.findIndex(f=>f.label===data.system.state);
     const s=data.fields.findIndex(f=>f.type==='select'&&/状态|阶段|进度/.test(f.label));
     return s<0?data.fields.findIndex(f=>f.type==='select'):s;
   }
@@ -249,8 +456,8 @@ function mountViewer(root,source,hooks={}){
         (detail?action('edit',icon('edit')+'编辑','v-btn solid','data-i="'+idx+'"'):'')+'</div>';
     if(detail){
       return header+'<div class="v-panel"><h2>'+showCell(row[0],0,idx)+'</h2><div class="v-grid">'+data.fields.map((f,k)=>
-      '<div class="v-info"><small>'+esc(f.label)+'</small><div>'+(k?showCell(row[k],k,idx):esc(row[k]))+'</div></div>').join('')+'</div><div class="v-foot">'+
-      (askDelete?'<strong>确认移除此条模拟记录？</strong>'+action('keep','取消','v-btn')+action('remove','确认删除','v-btn danger'):action('delete',icon('trash',15)+'删除','v-btn danger')+action('list','返回列表','v-btn'))+'</div></div>';
+      '<div class="v-info"><small>'+esc(f.label)+'</small><div>'+(k?showCell(row[k],k,idx):esc(row[k]))+'</div></div>').join('')+(data.system?'<div class="v-info"><small>关联'+esc(data.system.role)+'</small><div>'+esc(data.system.owners[idx]||'—')+'</div></div>':'')+'</div><div class="v-foot">'+
+      (data.system?action('process',esc(data.system.desk),'v-btn','data-i="'+idx+'"'):'')+(askDelete?'<strong>确认移除此条模拟记录？</strong>'+action('keep','取消','v-btn')+action('remove','确认删除','v-btn danger'):action('delete',icon('trash',15)+'删除','v-btn danger')+action('list','返回列表','v-btn'))+'</div></div>';
     }
     const fields=data.fields.map((f,k)=>{
       const v=esc(row[k]||''),attrs='id="v-input-'+k+'" '+(f.required?'required':'');
@@ -258,13 +465,24 @@ function mountViewer(root,source,hooks={}){
         f.type==='textarea'?'<textarea '+attrs+' maxlength="500" rows="3">'+v+'</textarea>':'<input '+attrs+' type="'+(f.type==='number'?'text':f.type)+'" '+(f.type==='number'?'inputmode="decimal"':'')+' maxlength="120" value="'+v+'" placeholder="请输入'+esc(f.label)+'">';
       return '<label class="'+(f.type==='textarea'?'v-wide':'')+'"><span>'+esc(f.label)+(f.required?'<em> *</em>':'')+'</span>'+input+'</label>';
     }).join('');
-    return header+'<div class="v-panel"><div class="v-grid">'+fields+'</div><div id="v-error" role="alert"></div><div class="v-foot">'+action('back','取消','v-btn')+action('save',icon('check')+(editing?'保存修改':'确认创建'),'v-btn solid')+'</div></div>';
+    return header+'<div class="v-panel"><div class="v-grid">'+fields+(data.system?'<label><span>关联'+esc(data.system.role)+'</span><select id="sys-owner"><option value="">未关联</option>'+data.system.people.map(n=>'<option '+(data.system.owners[idx]===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>':'')+'</div><div id="v-error" role="alert"></div><div class="v-foot">'+action('back','取消','v-btn')+action('save',icon('check')+(editing?'保存修改':'确认创建'),'v-btn solid')+'</div></div>';
   }
   function render(){
     root.classList.add('viewer');
     root.style.setProperty('--a',accents[data.accent]);
-    root.innerHTML='<div class="v-content">'+(page==='list'?list():inner())+'</div>';
+    const screens={home,desk,people,report,list,form:inner,detail:inner};
+    root.innerHTML=layout(screens[page]());
     if(page==='list')renderTable();
+    if(page==='form'&&data.system){
+      const s=data.system,k=statusColumn(),select=$('#v-input-'+k),owner=$('#sys-owner');
+      if(select){
+        const sync=()=>{
+          owner.disabled=s.moves.some(m=>m[1]===select.value&&m[3]==='clear');
+          if(owner.disabled)owner.value='';
+        };
+        select.onchange=sync;sync();
+      }
+    }
     root.scrollTop=0;
     hooks.route?.(page,idx);
   }
@@ -286,6 +504,7 @@ function mountViewer(root,source,hooks={}){
     const btn=e.target.closest('[data-action]'),tr=e.target.closest('tr[data-row]');
     if(!btn&&!tr)return;
     const i=Number(btn?.dataset.i??tr?.dataset.row);
+    if(btn&&data.system&&systemAction(btn,i))return;
     switch(btn?.dataset.action||'open'){
       case 'open':go(data.navigation.row,i);break;
       case 'create':go('form');break;
@@ -307,21 +526,35 @@ function mountViewer(root,source,hooks={}){
         });
         if(invalid){$('#v-error').textContent=invalid.msg;invalid.el.focus();return}
         const pos=idx<0?next.rows.length:idx;next.rows[pos]=row;
+        if(next.system){
+          const s=next.system,k=statusColumn();
+          s.owners[pos]=$('#sys-owner').value;
+          if(k>=0){
+            const clear=s.moves.some(m=>m[1]===row[k]&&m[3]==='clear');
+            if(clear&&row[k]!==data.rows[idx]?.[k])s.owners[pos]='';
+            const loan=/图书|书籍|馆藏|桌游|借阅/.test(data.entity+data.title)&&s.moves.some(m=>m[0]===row[k]&&m[3]==='clear'&&s.moves.some(t=>t[0]===m[1]&&t[1]===row[k]&&t[3]==='pick'));
+            if(loan&&!s.owners[pos]){$('#v-error').textContent='请选择'+s.role;return}
+          }
+          log(next,pos,idx<0?'新增':'编辑',s.owners[pos]);
+        }
         try{commit(next,data.navigation.save,data.navigation.save==='list'?-1:pos)}catch(err){$('#v-error').textContent=err.message}
         break;
       }
       case 'delete':askDelete=true;render();break;
       case 'keep':askDelete=false;render();break;
-      case 'remove':{const next=clone(data);next.rows.splice(idx,1);commit(next,'list');break}
+      case 'remove':{const next=clone(data);if(next.system){log(next,idx,'删除',next.system.owners[idx]);next.system.owners.splice(idx,1)}next.rows.splice(idx,1);commit(next,'list');break}
     }
   };
   render();
   function updateTitles(next){
+    if(data.system&&next.system)for(const k of ['role','desk','home','report'])data.system[k]=next.system[k];
     data={...data,title:next.title,entity:next.entity,pages:next.pages,accent:next.accent,navigation:next.navigation};
     const draft=page==='form'?data.fields.map((_,k)=>$('#v-input-'+k).value):null;
-    const scroll=root.scrollTop;
+    const owner=$('#sys-owner')?.value;const scroll=root.scrollTop;
     render();
     if(draft)draft.forEach((value,k)=>$('#v-input-'+k).value=value);
+    if(owner&&$('#sys-owner'))$('#sys-owner').value=owner;
+    if(page==='form')$('#v-input-'+statusColumn())?.onchange?.();
     root.scrollTop=scroll;
   }
   return {go,updateTitles};

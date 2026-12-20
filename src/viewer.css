@@ -98,3 +98,65 @@
  .viewer td:not(:first-child):not(.v-actions):before{content:attr(data-label);color:var(--sub);font-size:12px;flex:1;min-width:64px}
  .viewer td.v-actions{position:absolute;top:15px;right:10px;gap:0;padding:0}
 }
+/* Workbench and standalone system navigation */
+.standalone:has(.sys-shell){height:100dvh;display:flex;flex-direction:column}
+.standalone:has(.sys-shell)>header{padding:8px 20px}
+.standalone:has(.sys-shell)>header strong{display:none}
+.sys-shell{display:grid;grid-template-columns:192px minmax(0,1fr);min-height:100%;align-items:stretch}
+.sys-main{min-width:0;container-type:inline-size}
+.sys-nav{background:#152438;padding:22px 12px;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.sys-nav strong,.sys-nav small{display:flex;align-items:center;gap:10px}
+.sys-nav strong{color:white;font-size:16px;overflow-wrap:anywhere;margin:0 8px 22px}
+.sys-nav strong svg{color:#71dacc}
+.viewer .sys-nav button{background:none;color:#c0cbdb;border:0;justify-content:flex-start;text-align:left;padding:12px 14px;gap:12px;overflow-wrap:anywhere}
+.viewer .sys-nav button:hover{background:#ffffff10}
+.viewer .sys-nav .here,.viewer .sys-nav .here:hover{background:var(--a);color:white;font-weight:600}
+.viewer .sys-nav small{margin-top:20px;padding:14px 12px;color:#98a9c3;border-top:1px solid #ffffff18}
+.sys-banner{background:radial-gradient(circle at 78% 150%,transparent 87px,#ffffff12 88px 112px,transparent 113px 140px,#ffffff0e 141px 166px,transparent 167px),linear-gradient(112deg,color-mix(in srgb,var(--a) 48%,#102038),var(--a));padding:24px 28px;color:white;display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:15px;margin-bottom:18px}
+.viewer .sys-banner small{color:#ffffffcc;margin-bottom:6px;letter-spacing:.7px}
+.viewer .sys-banner h1{font-size:26px;line-height:1.25;color:white}
+.viewer .sys-banner button{color:var(--a);white-space:nowrap;border:none;font-weight:650}
+.sys-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:start}
+.sys-panel{min-width:0;background:white;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px;box-shadow:0 3px 9px #19365104}
+.viewer .sys-panel h2{font-size:15px;margin:0 0 10px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+.sys-row{display:flex;align-items:center;gap:12px;padding:12px 0;overflow-wrap:anywhere}
+.sys-row+.sys-row{border-top:1px solid var(--line)}
+.sys-row>div{flex:1;min-width:0}
+.sys-row>span{color:var(--a);background:var(--soft);font-size:12px;border-radius:12px;padding:3px 9px}
+.viewer .sys-row button{padding:7px 10px;max-width:55%;overflow-wrap:anywhere}
+.viewer .sys-row .sys-title{padding:0;border:0;font-weight:600;text-align:left;max-width:100%;color:var(--a)}
+.viewer .sys-row .v-btn:hover{background:var(--soft);color:var(--a)}
+.viewer .sys-row .tone{width:32px;height:32px}
+.sys-tags{display:flex;flex-wrap:wrap;gap:6px;overflow-wrap:anywhere}
+.sys-tags button{max-width:100%}
+.sys-bar{padding:7px 0}
+.sys-bar>div:first-child{display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px}
+.sys-bar>div:last-child{background:#eef1f5;border-radius:6px;height:9px;overflow:hidden}
+.sys-bar i{height:100%;display:block;border-radius:6px}
+.sys-task{flex-wrap:wrap}
+.sys-task>div{min-width:120px}
+.viewer .sys-task select{width:130px}
+.sys-panel [role=alert]:empty{display:none}
+.viewer .sys-panel [role=alert]{color:#b03148;width:100%}
+@container (max-width:970px){
+ .sys-shell{display:block}
+ .sys-nav{flex-direction:row;overflow:auto;gap:4px;padding:8px}
+ .sys-nav strong,.viewer .sys-nav small{display:none}
+ .viewer .sys-nav button{flex:none;padding:8px 10px;gap:6px;white-space:nowrap}
+}
+@container (max-width:700px){
+ .sys-grid{display:block}
+ .sys-panel{padding:15px}
+ .sys-banner{padding:18px}
+ .viewer .sys-banner h1{font-size:21px}
+ .sys-task>div{flex-basis:100%}
+ .viewer .sys-nav button{font-size:12px;padding:8px}
+ .sys-row{gap:7px}
+}
+@container (max-width:460px){
+ .sys-nav{flex-wrap:wrap}
+ .sys-nav svg{display:none}
+ .viewer .sys-nav button{padding:6px 7px}
+ .viewer .sys-banner button{padding:7px 9px;font-size:12px}
+ .viewer .sys-task select{width:110px}
+}
