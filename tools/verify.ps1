@@ -1,7 +1,7 @@
 $ErrorActionPreference='Stop'
 $project=(Resolve-Path -LiteralPath "$PSScriptRoot/..").Path
-$meta=Get-Content -LiteralPath "$project/dist/com.zhenzk.prototype-studio-0.3.0-windows-x64.artifact.json" -Raw | ConvertFrom-Json
-if($meta.url -ne 'com.zhenzk.prototype-studio-0.3.0-windows-x64.dbxp' -or $meta.target -ne 'windows-x64'){throw 'Unexpected package'}
+$meta=Get-Content -LiteralPath "$project/dist/com.zhenzk.prototype-studio-0.2.1-windows-x64.artifact.json" -Raw | ConvertFrom-Json
+if($meta.url -ne 'com.zhenzk.prototype-studio-0.2.1-windows-x64.dbxp' -or $meta.target -ne 'windows-x64'){throw 'Unexpected package'}
 $archive=Get-Item -LiteralPath "$project/dist/$($meta.url)"
 if($archive.Length -ne $meta.size -or (Get-FileHash -LiteralPath $archive.FullName -Algorithm SHA256).Hash -ne $meta.sha256){throw 'Package integrity failure'}
 $zip=[IO.Compression.ZipFile]::OpenRead($archive.FullName)

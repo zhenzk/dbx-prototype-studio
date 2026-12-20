@@ -26,6 +26,7 @@ function serve(port=0) {
           project.fields[0].label='物料';project.fields[1].label='部门';
           project.fields[3].options=['待提交','审核中','已批准'];
           project.rows=[['投影仪','设计部','2026-10-01','待提交'],['阅读灯','行政部','2026-10-02','审核中']];
+          project.design={style:'console',nav:'top',home:'board',list:'cards'};
           project.system={home:'采购概览',role:'审批人',desk:'采购审批',report:'采购分析',state:'状态',people:['小澄','小海'],
             moves:[['待提交','审核中','提交审批','pick'],['审核中','已批准','批准','keep'],['审核中','待提交','退回','clear']]};
         }

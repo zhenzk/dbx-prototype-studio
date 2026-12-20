@@ -1,6 +1,18 @@
 'use strict';
 const accents={indigo:'#6052e8',teal:'#098274',blue:'#2868d8',rose:'#ca4975',amber:'#ab6015'};
 const fieldTypes={text:'单行文本',select:'下拉选项',date:'日期',number:'数字',textarea:'多行文本'};
+const designOptions={
+  style:['视觉风格',{clean:'明亮商务',paper:'暖白书刊',console:'深蓝工业'}],
+  nav:['导航位置',{side:'左侧导航',top:'顶部导航'}],
+  home:['首页布局',{overview:'快捷办理',gallery:'内容展柜',board:'流程看板',analytics:'数据分析'}],
+  list:['记录展示',{table:'数据表格',cards:'信息卡片'}]
+};
+function designPlan(spec){
+  return Object.fromEntries(Object.entries(designOptions).map(([key,[,values]])=>{
+    const choice=spec?.[key];
+    return [key,typeof choice==='string'&&Object.hasOwn(values,choice)?choice:Object.keys(values)[0]];
+  }));
+}
 const pageKeys=['list','detail','form'];
 const clone=value=>JSON.parse(JSON.stringify(value));
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -58,6 +70,7 @@ function normalize(value,generated=false){
   const output={version:1,title,entity,accent,pages,navigation,fields,rows};
   if(value.system||generated){
     invariant(!value.system||typeof value.system==='object'&&!Array.isArray(value.system),'系统配置格式错误');
+    output.design=designPlan(value.design);
     output.system=systemPlan(value.system||{},output);
   }
   invariant(new TextEncoder().encode(JSON.stringify(output)).length<=180*1024,'项目超过 180 KiB，请减少模拟记录');

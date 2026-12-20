@@ -160,3 +160,33 @@
  .viewer .sys-banner button{padding:7px 9px;font-size:12px}
  .viewer .sys-task select{width:110px}
 }
+
+/* Design variants shared by the editor and the offline viewer */
+.nav-top.sys-shell{display:flex;flex-direction:column}
+.nav-top .sys-nav{flex-direction:row;align-items:center;flex-wrap:wrap;padding:12px 3%;gap:4px}
+.nav-top .sys-nav strong{margin:0 auto 0 0}
+.nav-top .sys-nav small{display:none}
+.nav-top .sys-main{flex:1}
+.skin-paper{background:#f5f1e8;--line:#ded9cc}
+.skin-paper .sys-nav{background:#284039}
+.skin-paper .sys-banner{background:#e8e1cf;border-radius:4px;border-bottom:3px double #bdb293}
+.viewer .skin-paper .sys-banner :is(h1,small){color:#334237}
+.viewer .skin-paper :is(h1,h2,.record-tile b){font-family:Georgia,"Songti SC",SimSun,serif;letter-spacing:.06em}
+.skin-paper .sys-panel,.viewer .skin-paper button{border-radius:5px}
+.skin-console{background:#0c182a}
+.skin-console .sys-nav{background:#081222}
+.skin-console .sys-banner{background:repeating-linear-gradient(90deg,#ffffff08 0 1px,transparent 1px 28px),linear-gradient(110deg,#152744,#164465);border:1px solid #375c77}
+.viewer .skin-console .v-heading h1{color:#ecf6ff}
+.viewer .skin-console :is(.sys-panel,.sys-banner,.v-stat,.record-tile){border-radius:4px}
+.record-grid,.flow-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(232px,100%),1fr));gap:14px;margin:14px 0 22px}
+.flow-board{align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr))}
+.flow-board .sys-panel{padding:12px;background:color-mix(in srgb,var(--a) 6%,white);border-top:3px solid var(--a)}
+.viewer .record-tile{width:100%;padding:16px;min-width:0;justify-content:flex-start;align-items:center;gap:14px;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+.viewer .record-tile:hover{border-color:var(--a);box-shadow:0 5px 16px #14264718}
+.record-tile small{display:block;margin:5px 0 10px}
+.record-tile .cover{display:grid;place-items:center;flex:none;width:54px;height:74px;font:22px Georgia;background:var(--soft);color:var(--a);border-left:4px double currentColor;border-radius:3px 7px 7px 3px}
+.skin-paper .cover{background:#35594d;color:#f8ecd4;box-shadow:2px 3px 0 #d6cdb8}
+.skin-paper .cover.t1,.skin-paper .cover.t3{background:#965839}
+.flow-board .cover{display:none}
+.flow-board .record-tile{margin-top:10px;padding:12px}
+@container (max-width:540px){.nav-top .sys-nav{padding:8px}.record-grid,.flow-board{grid-template-columns:1fr}}

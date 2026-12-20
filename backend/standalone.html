@@ -160,9 +160,51 @@
  .viewer .sys-banner button{padding:7px 9px;font-size:12px}
  .viewer .sys-task select{width:110px}
 }
+
+/* Design variants shared by the editor and the offline viewer */
+.nav-top.sys-shell{display:flex;flex-direction:column}
+.nav-top .sys-nav{flex-direction:row;align-items:center;flex-wrap:wrap;padding:12px 3%;gap:4px}
+.nav-top .sys-nav strong{margin:0 auto 0 0}
+.nav-top .sys-nav small{display:none}
+.nav-top .sys-main{flex:1}
+.skin-paper{background:#f5f1e8;--line:#ded9cc}
+.skin-paper .sys-nav{background:#284039}
+.skin-paper .sys-banner{background:#e8e1cf;border-radius:4px;border-bottom:3px double #bdb293}
+.viewer .skin-paper .sys-banner :is(h1,small){color:#334237}
+.viewer .skin-paper :is(h1,h2,.record-tile b){font-family:Georgia,"Songti SC",SimSun,serif;letter-spacing:.06em}
+.skin-paper .sys-panel,.viewer .skin-paper button{border-radius:5px}
+.skin-console{background:#0c182a}
+.skin-console .sys-nav{background:#081222}
+.skin-console .sys-banner{background:repeating-linear-gradient(90deg,#ffffff08 0 1px,transparent 1px 28px),linear-gradient(110deg,#152744,#164465);border:1px solid #375c77}
+.viewer .skin-console .v-heading h1{color:#ecf6ff}
+.viewer .skin-console :is(.sys-panel,.sys-banner,.v-stat,.record-tile){border-radius:4px}
+.record-grid,.flow-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(232px,100%),1fr));gap:14px;margin:14px 0 22px}
+.flow-board{align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr))}
+.flow-board .sys-panel{padding:12px;background:color-mix(in srgb,var(--a) 6%,white);border-top:3px solid var(--a)}
+.viewer .record-tile{width:100%;padding:16px;min-width:0;justify-content:flex-start;align-items:center;gap:14px;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+.viewer .record-tile:hover{border-color:var(--a);box-shadow:0 5px 16px #14264718}
+.record-tile small{display:block;margin:5px 0 10px}
+.record-tile .cover{display:grid;place-items:center;flex:none;width:54px;height:74px;font:22px Georgia;background:var(--soft);color:var(--a);border-left:4px double currentColor;border-radius:3px 7px 7px 3px}
+.skin-paper .cover{background:#35594d;color:#f8ecd4;box-shadow:2px 3px 0 #d6cdb8}
+.skin-paper .cover.t1,.skin-paper .cover.t3{background:#965839}
+.flow-board .cover{display:none}
+.flow-board .record-tile{margin-top:10px;padding:12px}
+@container (max-width:540px){.nav-top .sys-nav{padding:8px}.record-grid,.flow-board{grid-template-columns:1fr}}
 </style></head><body class="standalone"><header><strong id="name"></strong><span>交互原型 · 模拟数据</span><button id="reset">重置试用</button></header><main id="viewer"></main><script id="project" type="application/json">__STUDIO_DATA__</script><script>'use strict';
 const accents={indigo:'#6052e8',teal:'#098274',blue:'#2868d8',rose:'#ca4975',amber:'#ab6015'};
 const fieldTypes={text:'单行文本',select:'下拉选项',date:'日期',number:'数字',textarea:'多行文本'};
+const designOptions={
+  style:['视觉风格',{clean:'明亮商务',paper:'暖白书刊',console:'深蓝工业'}],
+  nav:['导航位置',{side:'左侧导航',top:'顶部导航'}],
+  home:['首页布局',{overview:'快捷办理',gallery:'内容展柜',board:'流程看板',analytics:'数据分析'}],
+  list:['记录展示',{table:'数据表格',cards:'信息卡片'}]
+};
+function designPlan(spec){
+  return Object.fromEntries(Object.entries(designOptions).map(([key,[,values]])=>{
+    const choice=spec?.[key];
+    return [key,typeof choice==='string'&&Object.hasOwn(values,choice)?choice:Object.keys(values)[0]];
+  }));
+}
 const pageKeys=['list','detail','form'];
 const clone=value=>JSON.parse(JSON.stringify(value));
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -220,6 +262,7 @@ function normalize(value,generated=false){
   const output={version:1,title,entity,accent,pages,navigation,fields,rows};
   if(value.system||generated){
     invariant(!value.system||typeof value.system==='object'&&!Array.isArray(value.system),'系统配置格式错误');
+    output.design=designPlan(value.design);
     output.system=systemPlan(value.system||{},output);
   }
   invariant(new TextEncoder().encode(JSON.stringify(output)).length<=180*1024,'项目超过 180 KiB，请减少模拟记录');
@@ -323,7 +366,7 @@ function mountViewer(root,source,hooks={}){
     if(!data.system)return '<div class="v-content">'+body+'</div>';
     const section=page==='form'||page==='detail'?'list':page;
     const nav=Object.entries(sectionNames(data)).map(([k,v])=>jump(k,icon(sectionIcon[k],17)+esc(v),k===section?'here':'')).join('');
-    return '<div class="sys-shell"><nav class="sys-nav"><strong>'+icon('stack',23)+esc(data.title)+'</strong>'+nav+
+    return '<div class="sys-shell skin-'+data.design.style+' nav-'+data.design.nav+'"><nav class="sys-nav"><strong>'+icon('stack',23)+esc(data.title)+'</strong>'+nav+
       '<small>'+icon('shield',14)+'模拟工作区</small></nav><div class="sys-main"><div class="v-content">'+body+'</div></div></div>';
   }
   function metrics(){
@@ -342,11 +385,34 @@ function mountViewer(root,source,hooks={}){
   function activity(){
     return strip('最近动态',data.system.history.slice(0,8).map(([title,op,person,state])=>'<div class="sys-row"><i class="tone t2">'+icon('check')+'</i><div><b>'+esc(title)+'</b><small>'+esc(person)+' · '+esc(op)+'</small></div><span>'+esc(state)+'</span></div>').join('')||'<p class="muted">办理一次业务后，这里将显示最新变化。</p>');
   }
+  function tile({r,i}){
+    const k=statusColumn(),owner=data.system.owners[i];
+    const note=r.filter((v,j)=>j&&j!==k&&v).slice(0,2).map(esc).join(' · ');
+    return action('open','<span class="cover t'+i%5+'">'+String(i+1).padStart(2,'0')+'</span><span><b>'+esc(r[0])+'</b><small>'+note+'</small>'+
+      (k>=0?showCell(r[k],k,i):'')+' '+esc(owner)+'</span>','record-tile','data-i="'+i+'"');
+  }
+  function showcase(k){
+    const entries=data.rows.map((r,i)=>({r,i}));
+    if(data.design.home==='board'&&k>=0){
+      const states=[...data.fields[k].options];
+      if(entries.some(({r})=>!r[k]))states.push('');
+      return '<div class="flow-board">'+states.map(state=>{
+        const group=entries.filter(({r})=>r[k]===state);
+        return strip((state||'未填写')+' · '+group.length,group.slice(0,6).map(tile).join('')+
+          (group.length>6?jump('list','查看全部记录','v-btn'):group.length?'':'<small>暂无记录</small>'));
+      }).join('')+'</div>';
+    }
+    return head(data.pages.list,jump('list','全部记录 '+icon('arrow'),'v-btn'))+
+      '<div class="record-grid">'+(entries.slice(0,6).map(tile).join('')||action('create',esc(data.pages.form),'v-btn'))+'</div>';
+  }
   function home(){
     const s=data.system,k=statusColumn();
     const queue=data.rows.map((row,i)=>({row,i})).filter(({row})=>s.moves.some(m=>m[0]===row[k])).slice(0,5);
-    return '<section class="sys-banner"><div><small>'+esc(data.title)+'　/　总览</small><h1>'+esc(s.home)+'</h1></div>'+jump('desk',esc(s.desk)+icon('arrow'),'v-btn')+'</section>'+
-      metrics()+'<div class="sys-grid">'+strip('快捷办理',queue.map(({row,i})=>'<div class="sys-row"><div><b>'+esc(row[0])+'</b><small>'+esc(row[k])+'</small></div>'+action('process',esc(s.moves.find(m=>m[0]===row[k])[2])+icon('arrow',13),'v-btn','data-i="'+i+'"')+'</div>').join('')||jump('list','查看'+esc(data.pages.list),'v-btn'))+
+    const banner='<section class="sys-banner"><div><small>'+esc(data.title)+'　/　总览</small><h1>'+esc(s.home)+'</h1></div>'+jump('desk',esc(s.desk)+icon('arrow'),'v-btn')+'</section>'+
+      metrics();
+    if(['board','gallery'].includes(data.design.home))return banner+showcase(k)+activity();
+    if(data.design.home==='analytics')return banner+charts()+activity();
+    return banner+'<div class="sys-grid">'+strip('快捷办理',queue.map(({row,i})=>'<div class="sys-row"><div><b>'+esc(row[0])+'</b><small>'+esc(row[k])+'</small></div>'+action('process',esc(s.moves.find(m=>m[0]===row[k])[2])+icon('arrow',13),'v-btn','data-i="'+i+'"')+'</div>').join('')||jump('list','查看'+esc(data.pages.list),'v-btn'))+
       '<div>'+(k>=0?distribution(k):'')+activity()+'</div></div>';
   }
   function people(){
@@ -373,7 +439,11 @@ function mountViewer(root,source,hooks={}){
   }
   function report(){
     const s=data.system;
-    return head(s.report)+metrics()+'<div class="sys-grid"><div>'+data.fields.map((f,k)=>f.type==='select'?distribution(k):'').join('')+
+    return head(s.report)+metrics()+charts();
+  }
+  function charts(){
+    const s=data.system;
+    return '<div class="sys-grid"><div>'+data.fields.map((f,k)=>f.type==='select'?distribution(k):'').join('')+
       strip(s.role+'关联排行',s.people.map(p=>[p,s.owners.filter(v=>v===p).length]).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([n,c])=>'<div class="sys-row"><div>'+esc(n)+'</div><b>'+c+'</b></div>').join(''))+'</div>'+activity()+'</div>';
   }
   function systemAction(btn,i){
@@ -434,7 +504,7 @@ function mountViewer(root,source,hooks={}){
     const labels=data.fields.map(f=>'<th>'+esc(f.label)+'</th>').join('');
     const body=group.map(({r,i})=>'<tr data-row="'+i+'">'+r.map((v,k)=>'<td title="'+esc(v)+'" data-label="'+esc(data.fields[k].label)+'">'+(k?showCell(v,k,i):action('open',showCell(v,0,i),'v-link','data-i="'+i+'"'))+'</td>').join('')+
       '<td class="v-actions">'+action('edit',icon('edit',15),'v-icon','aria-label="编辑第 '+(i+1)+' 条" title="编辑" data-i="'+i+'"')+action('view',icon('arrow',15),'v-icon','aria-label="查看第 '+(i+1)+' 条详情" title="查看详情" data-i="'+i+'"')+'</td></tr>').join('');
-    $('#v-rows').innerHTML=(total?'<div class="v-scroll"><table><thead><tr>'+labels+'<th class="v-actions">操作</th></tr></thead><tbody>'+body+'</tbody></table></div>':
+    $('#v-rows').innerHTML=(total&&data.design?.list==='cards'?'<div class="record-grid">'+group.map(tile).join('')+'</div>':total?'<div class="v-scroll"><table><thead><tr>'+labels+'<th class="v-actions">操作</th></tr></thead><tbody>'+body+'</tbody></table></div>':
       '<div class="v-empty">'+icon('search',26)+(data.rows.length?'未找到匹配记录'+action('clear','清除筛选','v-btn'):'暂无记录，请点击右上方新建')+'</div>')+
       '<div class="v-pager"><span>共 '+total+' 条记录</span><div>'+action('prev',icon('back',14),'v-icon','aria-label="上一页" '+(!offset?'disabled':''))+'<span>'+(offset/size+1)+' / '+Math.max(1,Math.ceil(total/size))+'</span>'+action('next',icon('arrow',14),'v-icon','aria-label="下一页" '+(offset+size>=total?'disabled':''))+'</div></div>';
   }
@@ -548,7 +618,7 @@ function mountViewer(root,source,hooks={}){
   render();
   function updateTitles(next){
     if(data.system&&next.system)for(const k of ['role','desk','home','report'])data.system[k]=next.system[k];
-    data={...data,title:next.title,entity:next.entity,pages:next.pages,accent:next.accent,navigation:next.navigation};
+    data={...data,title:next.title,entity:next.entity,pages:next.pages,accent:next.accent,design:next.design,navigation:next.navigation};
     const draft=page==='form'?data.fields.map((_,k)=>$('#v-input-'+k).value):null;
     const owner=$('#sys-owner')?.value;const scroll=root.scrollTop;
     render();

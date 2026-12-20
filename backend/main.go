@@ -23,6 +23,7 @@ import (
 const schemaPrompt = `你是设计产品交互原型的助手。仅根据用户提供的虚构需求生成中文页面和可试用的模拟记录。
 只返回一个合法 JSON 对象，不输出说明、代码块、HTML、脚本、URL 或额外属性。不要复制真实个人信息。示例结构如下：
 {"version":1,"title":"预约管理","entity":"预约","accent":"indigo","navigation":{"row":"detail","save":"detail"},"pages":{"list":"预约列表","detail":"预约详情","form":"新建预约"},"fields":[{"label":"预约事项","type":"text","required":true},{"label":"来访日期","type":"date","required":true},{"label":"状态","type":"select","options":["待确认","已完成"]}],"rows":[["展厅导览","2026-11-18","已完成"]]}
+必须独立规划视觉设计。根对象加入 design，例如 {"style":"paper","nav":"top","home":"gallery","list":"cards"}。用户指定风格优先，否则结合业务选择不同组合与 accent，避免照搬示例。style 选 paper（暖白人文）、console（深蓝工业）、clean（明亮商务）；nav 选 top 或 side；home 选 gallery（图书商品等内容目录）、board（项目审批等流程看板）、analytics（数据分布优先）、overview（快捷办理优先）；list 选 cards（卡片）或 table（密集表格）。board 必须有状态字段。system.landing 为 home。
 在根对象中添加 system 字段，按用户的场景设计首页、关联人员、业务操作与报表。示例 "system":{"home":"预约总览","role":"接待员","desk":"预约处理","report":"预约分析","state":"状态","people":["林晓","陈舟","方言"],"moves":[["待确认","已完成","确认接待","pick"]]}。state 是必填下拉字段名，moves 每项为 [当前状态,目标状态,按钮文案,人员规则]，两状态必须是该字段不同的选项。pick 选择关联人员，keep 保留，clear 解除关联。借阅类每行一本，状态为可借和借出，登记借出用 pick，确认归还用 clear。角色使用单个名词，模块名最多 16 字。people 为 4 至 8 个不同的虚构姓名。不要生成 owners 或 history。
 navigation.row 指点击记录后跳转到 detail 或 form，navigation.save 指提交后跳转到 detail 或 list。
 用需求中的业务替换示例，title 和页面名最多 24 字，entity 最多 10 字。accent 从 indigo, teal, blue, rose, amber 选一个。生成 3 至 7 个有意义且不重名的字段，标签最多 12 字。首列必须为必填 text，代表记录名称。其余类型限 text, number, date, select, textarea。select 带 2 至 6 个不重复的 options，每个最多 12 字。required 为布尔值。生成 6 至 10 行合理且各异的虚构数据，rows 每行是与字段同序且等长的字符串数组，数字用十进制字符串，日期用合法 YYYY-MM-DD，下拉值必须来自 options，单元格最多 80 字，不得为空。`
@@ -219,7 +220,7 @@ func exportFile(params json.RawMessage) (any, *sdk.PluginError) {
 
 func main() {
 	cfg := configure(os.Getenv("DBX_PROTOTYPE_BASE_URL"), os.Getenv("DBX_PROTOTYPE_MODEL"), os.Getenv("DBX_PROTOTYPE_API_KEY"))
-	meta := sdk.Metadata{ID: "com.zhenzk.prototype-studio", Version: "0.3.0", Capabilities: []string{}}
+	meta := sdk.Metadata{ID: "com.zhenzk.prototype-studio", Version: "0.2.1", Capabilities: []string{}}
 	if sdk.NewServer(meta, &plugin{cfg: cfg, jobs: map[string]context.CancelFunc{}}).Serve() != nil {
 		os.Exit(1)
 	}

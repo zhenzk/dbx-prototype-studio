@@ -90,6 +90,8 @@ function inspector(){
   const colorLabels=['靛紫','松绿','海蓝','玫瑰','琥珀'];
   $('#inspector').innerHTML=labeled('title','原型名称',doc.title,24)+labeled('entity','对象名称',doc.entity,10)+
     '<div class="cap">主题色</div><div class="swatches">'+Object.keys(accents).map((k,i)=>'<button aria-label="'+colorLabels[i]+'" title="'+colorLabels[i]+'" style="background:'+accents[k]+'" data-color="'+k+'" class="'+(doc.accent===k?'selected':'')+'">'+(doc.accent===k?icon('check',15):'')+'</button>').join('')+'</div>'+
+    (doc.system?'<div class="nav-config">'+Object.entries(designOptions).map(([k,[label,opts]])=>
+      '<label>'+label+'<select id="design-'+k+'">'+Object.entries(opts).map(([v,text])=>'<option value="'+v+'" '+(doc.design[k]===v?'selected':'')+'>'+text+'</option>').join('')+'</select></label>').join('')+'</div>':'')+
     pageKeys.map((k,i)=>labeled('page-'+k,['列表页标题','详情页标题','新建按钮与表单标题'][i],doc.pages[k],24)).join('')+
     (doc.system?['home','role','desk','report'].map((k,i)=>labeled('system-'+k,['首页标题','关联角色','业务模块','报表标题'][i],doc.system[k],16)).join(''):'')+
     '<button id="workflow" class="btn wide">'+icon('link')+(doc.system?'设计业务流程':'添加系统首页')+'</button>'+
@@ -97,6 +99,11 @@ function inspector(){
     '<div class="note">名称失焦或按回车即应用，编辑后可撤销。</div><div class="line"><strong class="cap">字段 · '+doc.fields.length+'</strong><button class="text-btn" id="add-field">'+icon('plus',14)+'添加字段</button></div>'+
     doc.fields.map((f,i)=>'<button data-field="'+i+'" class="field-link"><i>'+String(i+1).padStart(2,'0')+'</i><span>'+esc(f.label)+(f.required?' *':'')+'</span><small>'+fieldTypes[f.type]+'</small>'+icon('arrow',14)+'</button>').join('')+
     '<p class="note">点击字段可重命名、调整顺序和设置类型。点击预览内的编辑图标可修改模拟记录。</p>';
+  if(doc.system)for(const key of Object.keys(designOptions)){
+    $('#design-'+key).onchange=e=>{
+      const next=clone(doc);next.design[key]=e.target.value;updateDesign(next);
+    };
+  }
   for(const key of ['row','save']){
     const el=$('#nav-'+key);el.value=doc.navigation[key];
     el.onchange=()=>{
