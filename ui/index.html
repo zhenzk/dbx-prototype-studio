@@ -225,7 +225,7 @@ body.show .workspace{display:flex}body.show .canvas{flex:1}body.show #present{ma
   <div class="history"><button id="undo" class="btn flat square" title="撤销" aria-label="撤销" data-icon="undo"></button><button id="redo" class="btn flat square" title="重做" aria-label="重做" data-icon="redo"></button></div>
   <button id="open" class="btn flat" title="导入项目 JSON"><i data-icon="folder"></i><span>打开</span></button>
   <button id="present" class="btn"><i data-icon="play"></i><span>演示</span></button>
-  <button id="export" class="btn primary"><i data-icon="export"></i>导出</button>
+  <button id="export" class="btn primary"><i data-icon="export"></i>分享网页</button>
 </header>
 <div class="workspace">
   <aside>
@@ -660,25 +660,61 @@ function configDisplay(){
   const ok=config.enabled;
   $('#service').textContent=!ok?'模型未连接':config.mock?'模拟接口 · 无 AI':'已配置 '+config.model;
   $('#service').className=ok?(config.mock?'mock':'on'):'';
-  $('#generate span').textContent=!ok?'获取 AI 提示词':config.mock?'测试模拟接口':'AI 生成原型';
-  $('#service-note').textContent=!ok?'可手动导入 AI 回复，也可配置模型直连':config.mock?'本机固定响应 · 不调用真实模型':'确认后仅发送需求，请勿输入真实数据';
+  $('#generate span').textContent=!ok?(dbx?'配置 AI 模型':'获取 AI 提示词'):config.mock?'测试模拟接口':'AI 生成原型';
+  $('#service-note').textContent=!ok?'点击模型设置填写地址、模型名和密钥':config.mock?'本机固定响应 · 不调用真实模型':'确认后仅发送需求，请勿输入真实数据';
+}
+let session=null, defaults=null;
+async function sealModel(base,model,key,recipient){
+  const subtle=globalThis.crypto?.subtle;
+  if(!subtle)throw Error('当前宿主未提供 Web Crypto，请改用手动提示词。');
+  const algo={name:'ECDH',namedCurve:'P-256'};
+  const peer=await subtle.importKey('raw',Uint8Array.from(atob(recipient),c=>c.charCodeAt(0)),algo,false,[]);
+  const pair=await subtle.generateKey(algo,false,['deriveBits']);
+  const secret=await subtle.deriveBits({name:'ECDH',public:peer},pair.privateKey,256);
+  const aes=await subtle.importKey('raw',await subtle.digest('SHA-256',secret),'AES-GCM',false,['encrypt']);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const plain=new TextEncoder().encode(JSON.stringify({base,model,key}));
+  const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+  try{
+    const data=await subtle.encrypt({name:'AES-GCM',iv},aes,plain);
+    return {public:b64(await subtle.exportKey('raw',pair.publicKey)),nonce:b64(iv),data:b64(data)};
+  }finally{plain.fill(0);new Uint8Array(secret).fill(0)}
 }
 function setup(){
-  dialog('连接 AI 模型','<p>'+esc(config.message||'已配置模型，只有确认生成后才会发起请求。')+'</p>'+
-    (config.enabled?'<code>'+esc(config.model)+'\n'+esc(config.endpoint)+'</code>':'')+
-    '<p>使用支持 Chat Completions 的服务。启动 DBX 或开发宿主前，由你在本机设置环境变量，修改后重启。</p>'+
-    '<code>DBX_PROTOTYPE_BASE_URL\n服务基址，含版本路径，如 /v1\n\nDBX_PROTOTYPE_MODEL\n模型标识\n\nDBX_PROTOTYPE_API_KEY\n仅在服务要求授权时由你设置</code>'+
-    '<p class="note">远端只允许 HTTPS。本机 HTTP 请用 127.0.0.1。密钥不经过页面，无需粘贴到需求中。直接打开的 HTML 仅支持示例和 JSON 导入。</p>'+
-    '<p>也可复制提示词到你自己的 AI 工具，使用「打开」粘贴返回的项目 JSON。</p>',
-    [['查看提示词',manualPrompt],['知道了',closeDialog,'primary']]);
+  if(!dbx)return manualPrompt();
+  if(!config.recipient)return dialog('模型设置','<p>本机模型服务未就绪，请重新打开工作台或使用手动提示词。</p>',[['查看提示词',manualPrompt],['重试',async()=>{await connect();configDisplay();setup()},'primary']]);
+  const base=(config.endpoint||'').replace(/\/chat\/completions$/,'');
+  const actions=[['查看提示词',manualPrompt]];
+  if(session)actions.push(['清除本次配置',()=>{session=null;config=defaults;configDisplay();closeDialog();message('已恢复启动时的模型设置')}]);
+  actions.push(['保存设置',async()=>{
+    const field=$('#api-base');
+    const base=field.value.trim().replace(/\/+$/,'').replace(/\/chat\/completions$/,'');
+    const model=$('#api-model').value.trim(),key=$('#api-key').value.trim();
+    if(!base||!model)throw Error('请填写 Base URL 和模型名称。');
+    if(/[\s]/.test(key))throw Error('App Key 不应包含空白或 Bearer 前缀。');
+    const sealed=await sealModel(base,model,key,config.recipient);
+    const check=await dbx.invoke('studio/validate',sealed,{timeoutMs:6000});
+    if(!field.isConnected)return;
+    if(!check.enabled)throw Error(check.message);
+    defaults??=config;
+    session=sealed;config={...check,recipient:defaults.recipient};
+    closeDialog();configDisplay();message('配置已应用到本次工作台，尚未调用模型');$('#brief').focus();
+  },'primary']);
+  dialog('模型设置','<p>使用兼容 Chat Completions 的服务。保存只检查格式，生成时再连接。</p>'+
+    '<label>Base URL · 接口地址<input id="api-base" type="url" autocomplete="off" spellcheck="false" maxlength="1024" placeholder="https://api.example.com/v1" value="'+esc(base)+'"></label>'+
+    '<label>模型名称<input id="api-model" autocomplete="off" spellcheck="false" maxlength="160" placeholder="填写服务商提供的模型 ID" value="'+esc(config.model||'')+'"></label>'+
+    '<label>App Key · 密钥（可选）<input type="password" id="api-key" autocomplete="new-password" maxlength="4096" placeholder="留空按无密钥请求，不沿用旧密钥"></label>'+
+    '<div class="note">仅本次工作台有效。修改时请重新填写密钥。远端须用 HTTPS，本机可用 http://127.0.0.1。只向你信任的服务发送虚构需求。</div>',actions);
+  $('#api-base').oninput=()=>{$('#api-key').value=''};
+  $('#api-base').focus();
 }
 function manualPrompt(){
   const prompt=systemPrompt+'\n\n虚构需求：'+$('#brief').value.trim();
-  dialog('手动生成','<p>尚未发送。请复制下方提示词给自己的 AI，仅使用虚构需求。获得回复后点击「导入 JSON」。</p><textarea readonly rows="9" id="prompt-output">'+esc(prompt)+'</textarea>',[['模型设置',setup],['导入 JSON',openProject],['全选提示词',()=>$('#prompt-output').select(),'primary']]);
+  dialog('手动生成','<p>尚未发送。请复制下方提示词给自己的 AI，仅使用虚构需求。获得回复后点击「导入 JSON」。</p><textarea readonly rows="9" id="prompt-output">'+esc(prompt)+'</textarea>',[...(dbx?[[ '模型设置',setup]]:[]),['导入 JSON',openProject],['全选提示词',()=>$('#prompt-output').select(),'primary']]);
   $('#prompt-output').select();
 }
 function generate(){
-  if(!config.enabled)return manualPrompt();
+  if(!config.enabled)return dbx?setup():manualPrompt();
   const brief=$('#brief').value.trim();
   if(!brief){message('请先填写虚构需求');$('#brief').focus();return}
   const dest=config.mock?'本机模拟服务，无真实 AI 推理':config.loopback?'回环地址，服务本身可能转发请求':'将向以下远程模型发送虚构需求';
@@ -695,7 +731,7 @@ async function runGeneration(brief){
   }
   dialog(config.mock?'正在验证模拟接口':'正在生成原型','<p>等待结构化页面和模拟数据，最长约 60 秒。</p>',[['取消生成',cancel]],cancel);
   try{
-    const reply=await dbx.invoke('studio/generate',{id,brief,confirmed:true},{timeoutMs:68000});
+    const reply=await dbx.invoke('studio/generate',{id,brief,confirmed:true,session},{timeoutMs:68000});
     if(busy!==id)return;
     const generated=normalize(reply.project,true);
     apply(generated,config.mock?'模拟接口':'AI 生成');
@@ -721,7 +757,7 @@ function openProject(){
   };
 }
 function exportDialog(){
-  dialog('导出原型','<p><strong>HTML 交互预览</strong><br>用浏览器离线打开，可搜索、跳转、填写表单。刷新后恢复初始记录。</p><p><strong>JSON 可编辑项目</strong><br>下次用「打开」恢复页面、字段和模拟数据。</p><p class="note">仅包含当前设计和已提交的模拟记录，不包含需求、模型设置或凭据。请检查记录均为虚构数据。</p>',[['保存 JSON',()=>download('json')],['导出 HTML',()=>download('html'),'primary']]);
+  dialog('分享网页与保存项目','<p><strong>分享给别人 · 离线网页</strong><br>点击「导出 HTML」，将单个文件发送给对方。用浏览器打开即可试用，无需安装 DBX。刷新后恢复初始记录。</p><p><strong>留给自己 · 可编辑项目</strong><br>下次用「打开」恢复页面、字段和模拟数据。</p><p class="note">仅包含当前设计和已提交的模拟记录，不包含需求、模型设置或凭据。请检查记录均为虚构数据。</p>',[['保存 JSON',()=>download('json')],['导出 HTML',()=>download('html'),'primary']]);
 }
 async function download(kind){
   const json=JSON.stringify(normalize(doc));

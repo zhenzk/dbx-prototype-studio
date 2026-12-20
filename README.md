@@ -1,6 +1,12 @@
-# DBX 原型工作室 0.1.0
+# DBX 原型工作室 0.2.0 本地开发版
 
 把一段虚构需求变成可操作的列表、详情和表单。用模拟记录走一遍操作流程，在开发前和使用者确认字段、必填项、状态与跳转。支持 Windows x64，不连接真实数据库。
+
+## 在 DBX 中生成和分享
+
+在「原型工作室 → 需求生成 → 模型设置」填写 Base URL（通常以 /v1 结尾）、模型名称和可选 App Key。只填密钥本身。保存设置会校验格式，不会联网。输入虚构需求，点击「AI 生成原型」，核对目标后确认。配置只在当前工作台有效，修改配置需重新输入密钥。清除本次配置会恢复启动时的环境设置。
+
+工作台在调用本机后端前加密配置。密钥输入时存在于界面内存，请使用可信宿主。导出不包含模型配置。点「分享网页 → 导出 HTML」，把文件交给试用者。点「保存 JSON」保存可继续编辑的项目。本地版不会托管网页或创建公开链接。
 
 ## 三分钟体验
 
@@ -33,13 +39,13 @@ pwsh -NoProfile -File .\tools\local.ps1 demo
 
 **自动调用**适合已有支持 [Chat Completions 接口](https://developers.openai.com/api/reference/resources/chat) 的模型服务。模型需要能遵循 JSON 指令，返回非流式文本。插件不提供模型或凭据，不读取 DBX 的模型配置。
 
-在启动宿主之前，由用户自行在本机启动环境中设置下列变量。请使用自己信任的端点和仅供本次进程使用的配置。不要在需求、代码、基址、日志、项目文件或截图中填密钥。
+也可以在启动宿主前通过以下环境变量配置默认模型。请使用自己信任的端点和仅供本次进程使用的配置。不要在需求、代码、基址、日志、项目文件或截图中填密钥。
 
 | 环境变量 | 配置 |
 | --- | --- |
 | `DBX_PROTOTYPE_BASE_URL` | 模型 API 基址，含版本路径，例如你已有服务的 `http://127.0.0.1:11434/v1`。端口仅为示例。自动追加 `/chat/completions`。远程只接受 HTTPS，不允许 URL 用户信息、查询参数、片段和重定向。HTTP 只允许回环 IP。 |
 | `DBX_PROTOTYPE_MODEL` | 服务接受的精确模型 ID。保留值 `studio-mock` 仅用于本机模拟。 |
-| `DBX_PROTOTYPE_API_KEY` | 仅当服务要求 Bearer 授权时由用户提供。无密钥服务保持未设置。Sidecar 负责添加请求头，页面不收集或保存密钥。 |
+| `DBX_PROTOTYPE_API_KEY` | 仅当服务要求 Bearer 授权时由用户提供。无密钥服务保持未设置。Sidecar 负责添加请求头，环境变量中的密钥不会返回界面。 |
 
 配置完成后在同一启动环境中运行下列命令。配置修改后重启宿主。
 
@@ -56,7 +62,7 @@ pwsh -NoProfile -File .\tools\local.ps1 dev
 
 ## DBX 安装与导出
 
-- [Windows x64 本地开发包](https://github.com/zhenzk/dbx-prototype-studio/releases/download/v0.1.0/com.zhenzk.prototype-studio-0.1.0-windows-x64.dbxp) 使用官方 CLI 生成，内含原生 Go Sidecar。请核对同目录 [摘要与大小](https://github.com/zhenzk/dbx-prototype-studio/releases/download/v0.1.0/com.zhenzk.prototype-studio-0.1.0-windows-x64.artifact.json)。仅在你信任本地包并希望测试时，按 [官方本地测试说明](https://dbxio.com/cn/docs/plugin-development) 在插件中心显式开启「允许安装未签名开发包」，选择本地文件测试，完成后可以关闭该开关。本项目没有修改客户端的设置。
+- Windows x64 本地开发包位于 dist 目录，未签名，仅供本机测试。安装后请关闭允许安装未签名开发包的开关。
 - 插件只贡献工作台，Manifest 权限为空。没有连接入口、数据库操作、浏览器网络请求、AI 观测、剪贴板读取或自动保存。Go Sidecar 能进行原生网络和文件操作，不受浏览器 CSP 约束。它只在用户确认生成时访问已配置的模型，在用户明确导出且宿主缺少文件桥时写文件。
 - 有 `capabilities.fileTransfer.beginSave` 时使用宿主选择目标并分块写入。否则从本机目录导出，成功后显示具体路径。开发脚本使用本项目 `output/exports/`，桌面环境优先使用用户预设的绝对目录 `DBX_PROTOTYPE_EXPORT_DIR`，其次为 `DBX_PLUGIN_DATA_DIR/exports/`。直接打开编辑器时使用浏览器下载。
 - 仅在内存里保留当前项目和撤销历史，避开 opaque origin 的 localStorage 和 host.storage 的 256 KiB 单值、1 MiB 总量限制。单项目最多 10 个字段、100 行、规范化 JSON 不超过 180 KiB。手动输入文件上限 1 MiB。导出的 HTML 和 JSON 包含实际显示的模拟记录，请先检查内容。
@@ -75,6 +81,6 @@ pwsh -NoProfile -File .\tools\local.ps1 e2e
 
 本机已使用 Node 22.12.0、Go 1.26.2、@dbx-app/plugin-cli 0.1.11 及其随包 SDK、已有 Playwright 与 Chrome。脚本在 npm 本机缓存查找 CLI，也可把 `DBX_LOCAL_CLI_DIR` 指向已有的 @dbx-app/plugin-cli 包目录。不会自动安装。端到端测试会校验并解包 dist 中的 Windows 包，直接在官方 Dev Host 运行其中的 UI 和 Sidecar。
 
-- 通过 Go 测试与 5 组 JavaScript 测试、15 组浏览器检查。覆盖无凭据回环模型接口、失败和取消、编辑、跳转、模拟记录、演示隔离、HTML/JSON 导出与重新打开、桌面和窄屏显示。新版文件桥使用接口模拟验证，开发宿主实际走 Sidecar 导出。
+- 通过 Go 测试与 5 组 JavaScript 测试、16 组浏览器检查。覆盖无凭据回环模型接口、失败和取消、编辑、跳转、模拟记录、演示隔离、HTML/JSON 导出与重新打开、桌面和窄屏显示。新版文件桥使用接口模拟验证，开发宿主实际走 Sidecar 导出。
 
-- 已用虚构需求验证一次兼容模型调用，在 Windows DBX 桌面版验证了安装、原生 HTML 和 JSON 保存及重新导入。尚未验证桌面端环境变量继承和其他系统。
+- 0.2.0 在本机 DBX 通过无凭据模拟服务验证设置、生成、清除配置及 HTML 文件保存。真实服务曾在 0.1.0 验证，0.2.0 未做真实授权调用。

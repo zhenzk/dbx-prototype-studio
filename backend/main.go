@@ -35,7 +35,7 @@ func configure(base, model, key string) settings {
 	base = strings.TrimSpace(base)
 	model = strings.TrimSpace(model)
 	if base == "" || model == "" {
-		return settings{disabled: "尚未配置模型，请设置 DBX_PROTOTYPE_BASE_URL 和 DBX_PROTOTYPE_MODEL 后重启宿主。"}
+		return settings{disabled: "请填写服务地址和模型名称。"}
 	}
 	u, err := url.Parse(base)
 	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.Contains(base, "#") || len(base) > 1024 || len(model) > 160 || strings.ContainsAny(model, "\r\n") {
@@ -62,12 +62,23 @@ func fail(msg string) *sdk.PluginError { return sdk.NewError(-32001, msg) }
 func (p *plugin) Handle(_ sdk.RequestContext, method string, params json.RawMessage, _ *sdk.Emitter) (any, *sdk.PluginError) {
 	switch method {
 	case "studio/config":
-		return map[string]any{"enabled": p.cfg.disabled == "", "message": p.cfg.disabled, "endpoint": p.cfg.endpoint, "model": p.cfg.model, "loopback": p.cfg.local, "mock": p.cfg.mock}, nil
+		info := describe(p.cfg)
+		if keyError == nil {
+			info["recipient"] = recipient.PublicKey().Bytes()
+		}
+		return info, nil
+	case "studio/validate":
+		var s sealedSettings
+		if json.Unmarshal(params, &s) != nil {
+			return nil, fail("设置格式错误")
+		}
+		return describe(s.open()), nil
 	case "studio/generate", "studio/cancel":
 		var input struct {
 			ID        string
 			Brief     string
 			Confirmed bool
+			Session   *sealedSettings
 		}
 		if json.Unmarshal(params, &input) != nil || len(input.ID) < 1 || len(input.ID) > 80 {
 			return nil, fail("请求标识无效")
@@ -80,8 +91,12 @@ func (p *plugin) Handle(_ sdk.RequestContext, method string, params json.RawMess
 			p.mu.Unlock()
 			return map[string]bool{"ok": true}, nil
 		}
-		if p.cfg.disabled != "" {
-			return nil, fail(p.cfg.disabled)
+		cfg := p.cfg
+		if input.Session != nil {
+			cfg = input.Session.open()
+		}
+		if cfg.disabled != "" {
+			return nil, fail(cfg.disabled)
 		}
 		input.Brief = strings.TrimSpace(input.Brief)
 		if !input.Confirmed || input.Brief == "" || utf8.RuneCountInString(input.Brief) > 1600 {
@@ -96,7 +111,7 @@ func (p *plugin) Handle(_ sdk.RequestContext, method string, params json.RawMess
 		p.jobs[input.ID] = cancel
 		p.mu.Unlock()
 		defer func() { cancel(); p.mu.Lock(); delete(p.jobs, input.ID); p.mu.Unlock() }()
-		return p.cfg.generate(ctx, input.Brief)
+		return cfg.generate(ctx, input.Brief)
 	case "studio/export":
 		return exportFile(params)
 	default:
@@ -203,7 +218,7 @@ func exportFile(params json.RawMessage) (any, *sdk.PluginError) {
 
 func main() {
 	cfg := configure(os.Getenv("DBX_PROTOTYPE_BASE_URL"), os.Getenv("DBX_PROTOTYPE_MODEL"), os.Getenv("DBX_PROTOTYPE_API_KEY"))
-	meta := sdk.Metadata{ID: "com.zhenzk.prototype-studio", Version: "0.1.0", Capabilities: []string{}}
+	meta := sdk.Metadata{ID: "com.zhenzk.prototype-studio", Version: "0.2.0", Capabilities: []string{}}
 	if sdk.NewServer(meta, &plugin{cfg: cfg, jobs: map[string]context.CancelFunc{}}).Serve() != nil {
 		os.Exit(1)
 	}
